@@ -1,6 +1,7 @@
 package com.chinaex123.transformation.client.gui;
 
 import com.chinaex123.transformation.api.*;
+import com.chinaex123.transformation.api.ability.AbilitySpec;
 import com.chinaex123.transformation.api.ability.MorphAbilities;
 import com.chinaex123.transformation.client.MorphKeys;
 import com.chinaex123.transformation.client.render.EntityDummyPool;
@@ -14,6 +15,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -662,7 +664,7 @@ public class MorphScreen extends Screen {
         // 卡片底图，按状态选贴图
         ResourceLocation cardTexture;
         if (!unlocked) {
-            cardTexture = GuiTextures.CARD_LOCKED;
+            cardTexture = hovered ? GuiTextures.CARD_LOCKED_HOVER : GuiTextures.CARD_LOCKED;
         } else if (entry.current()) {
             cardTexture = GuiTextures.CARD_SELECTED;
         } else if (hovered) {
@@ -889,9 +891,51 @@ public class MorphScreen extends Screen {
     // 提示框
 
     /**
+     * 解析主动技能的展示说明。
+     * <p>
+     * 优先使用形变定义里 ability.description 写的本地化键或文本；
+     * 没写时按技能 id 查内置语言键 transformation.ability.desc.<id>，
+     * 仍找不到时退回技能 id 本身；旧数据包没有 ability 字段时退回通用技能提示。
+     *
+     * @param definition 形变定义
+     * @return 主动技能说明组件
+     */
+    private Component abilityDescription(MorphDefinition definition) {
+        Optional<AbilitySpec> spec = definition.ability();
+        if (spec.isPresent()) {
+            if (spec.get().description().isPresent()) {
+                return describeText(spec.get().description().get());
+            }
+            String key = "transformation.ability.desc." + spec.get().id();
+            if (I18n.exists(key)) {
+                return Component.translatable(key);
+            }
+            return Component.literal(spec.get().id());
+        }
+        return Component.translatable("transformation.tooltip.ability");
+    }
+
+    /**
+     * 把 JSON 里写的说明文本解析成展示组件。
+     * <p>
+     * 文本是当前语言里存在的本地化键时按翻译显示，否则按普通文本原样显示，
+     * 方便数据包作者既可以用语言文件提供多语言说明，也可以直接写文字。
+     *
+     * @param raw 原始文本或本地化键
+     * @return 展示组件
+     */
+    private static Component describeText(String raw) {
+        if (I18n.exists(raw)) {
+            return Component.translatable(raw);
+        }
+        return Component.literal(raw);
+    }
+
+    /**
      * 构造卡片悬停提示框的文本行。
      * <p>
-     * 依次显示名字、血量、解锁状态、代价和操作提示；
+     * 依次显示名字、血量、击杀计数、技能与被动提示、解锁状态、代价和操作提示；
+     * 击杀计数超过 10000 时折叠显示 10000+，按住 Shift 显示精确值并展开主动技能与被动说明；
      * 无定义或未解锁时提前返回，代价按玩家是否付得起用不同颜色显示。
      *
      * @param entry 悬停的卡片条目
@@ -915,6 +959,53 @@ public class MorphScreen extends Screen {
             lines.add(Component.translatable("transformation.tooltip.no_definition").withStyle(ChatFormatting.DARK_GRAY));
             return lines;
         }
+        boolean shiftDown = Screen.hasShiftDown();
+        Player viewer = this.minecraft.player;
+        if (viewer != null) {
+            int kills = MorphApi.killCount(viewer, entry.morphId());
+            boolean capped = kills > 10000 && !shiftDown;
+            String countText = capped ? "10000+" : String.valueOf(kills);
+            lines.add(Component.translatable("transformation.tooltip.kills",
+                    Component.literal(countText).withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.GRAY));
+            if (capped) {
+                lines.add(Component.translatable("transformation.tooltip.kills_shift").withStyle(ChatFormatting.DARK_GRAY));
+            }
+        }
+        boolean hasAbility = MorphAbilities.has(definition);
+        List<String> passiveEntries = new ArrayList<>();
+        if (definition.entityType() != null) {
+            for (String key : MorphTraits.passiveKeys(definition.entityType())) {
+                if (!passiveEntries.contains(key)) {
+                    passiveEntries.add(key);
+                }
+            }
+        }
+        for (String passive : definition.passive()) {
+            if (!passiveEntries.contains(passive)) {
+                passiveEntries.add(passive);
+            }
+        }
+        if (shiftDown) {
+            // 按住 Shift 展开主动技能与被动说明，文本来自 JSON 的本地化键或自动推导的实际特性
+            if (hasAbility) {
+                lines.add(Component.translatable("transformation.tooltip.ability_detail",
+                        this.abilityDescription(definition)).withStyle(ChatFormatting.GOLD));
+            }
+            for (String passive : passiveEntries) {
+                lines.add(Component.translatable("transformation.tooltip.passive_detail",
+                        describeText(passive)).withStyle(ChatFormatting.LIGHT_PURPLE));
+            }
+        } else {
+            if (hasAbility) {
+                lines.add(Component.translatable("transformation.tooltip.ability").withStyle(ChatFormatting.AQUA));
+            }
+            if (!passiveEntries.isEmpty()) {
+                lines.add(Component.translatable("transformation.tooltip.passive_hint").withStyle(ChatFormatting.AQUA));
+            }
+            if (hasAbility || !passiveEntries.isEmpty()) {
+                lines.add(Component.translatable("transformation.tooltip.detail_hint").withStyle(ChatFormatting.DARK_GRAY));
+            }
+        }
         if (!entry.unlocked()) {
             lines.add(Component.translatable("transformation.tooltip.locked").withStyle(ChatFormatting.DARK_GRAY));
             return lines;
@@ -929,7 +1020,6 @@ public class MorphScreen extends Screen {
         }
 
         List<MorphCost> costs = definition.costs();
-        Player viewer = this.minecraft.player;
         if (costs.isEmpty() || viewer == null || !MorphApi.costsApplyTo(viewer)) {
             lines.add(Component.translatable("transformation.tooltip.free").withStyle(ChatFormatting.GRAY));
         } else {
@@ -951,9 +1041,6 @@ public class MorphScreen extends Screen {
             lines.add(Component.translatable(entry.favorite()
                     ? "transformation.tooltip.hint_unfavorite"
                     : "transformation.tooltip.hint_favorite").withStyle(ChatFormatting.DARK_GRAY));
-        }
-        if (MorphAbilities.has(definition)) {
-            lines.add(Component.translatable("transformation.tooltip.ability").withStyle(ChatFormatting.AQUA));
         }
         return lines;
     }

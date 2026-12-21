@@ -34,6 +34,9 @@ public final class MorphTraits {
     /** 在高温群系会持续受伤的生物标签，其他模组可用数据包向该标签追加自己的冰雪类生物。 */
     public static final TagKey<EntityType<?>> MELTS_IN_HOT_BIOME = tag("melts_in_hot_biome");
 
+    /** 形变后可获得飞行能力的生物标签，其他模组可用数据包向该标签追加自己的飞行生物。 */
+    public static final TagKey<EntityType<?>> CAN_FLY = tag("can_fly");
+
     /** 其他模组通过 API 追加的同类免战规则，参数为索敌生物与被索敌玩家。 */
     private static final List<BiPredicate<Mob, Player>> TRUCE_RULES = new CopyOnWriteArrayList<>();
 
@@ -66,6 +69,16 @@ public final class MorphTraits {
     }
 
     /**
+     * 判断该生物类型形变后是否拥有被动飞行能力。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 可飞行返回 true
+     */
+    public static boolean canFly(@Nullable EntityType<?> type) {
+        return type != null && type.is(CAN_FLY);
+    }
+
+    /**
      * 判断该生物类型是否在白天阳光下燃烧。
      *
      * @param type 生物实体类型
@@ -83,6 +96,67 @@ public final class MorphTraits {
      */
     public static boolean meltsInHotBiome(EntityType<?> type) {
         return type.is(MELTS_IN_HOT_BIOME);
+    }
+
+    /**
+     * 判断该生物类型形变后是否获得虚拟夜视。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 获得夜视返回 true
+     */
+    public static boolean hasNightVision(@Nullable EntityType<?> type) {
+        return type == EntityType.BAT;
+    }
+
+    /**
+     * 判断该生物类型形变后是否获得虚拟缓降。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 获得缓降返回 true
+     */
+    public static boolean hasSlowFalling(@Nullable EntityType<?> type) {
+        return type == EntityType.CHICKEN;
+    }
+
+    /**
+     * 汇总该生物类型形变后实际拥有的被动能力本地化键。
+     * <p>
+     * 根据真实生效的特性标签与类型自动推导，供界面按住 Shift 时展示被动说明，
+     * 顺序固定为夜视、缓降、飞行、火焰免疫、水下呼吸、怕水、日光燃烧、高温融化。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 被动说明的本地化键列表
+     */
+    public static List<String> passiveKeys(@Nullable EntityType<?> type) {
+        List<String> keys = new java.util.ArrayList<>();
+        if (type == null) {
+            return keys;
+        }
+        if (hasNightVision(type)) {
+            keys.add("transformation.passive.night_vision");
+        }
+        if (hasSlowFalling(type)) {
+            keys.add("transformation.passive.slow_falling");
+        }
+        if (canFly(type)) {
+            keys.add("transformation.passive.flight");
+        }
+        if (fireImmune(type)) {
+            keys.add("transformation.passive.fire_immune");
+        }
+        if (canBreatheUnderwater(type)) {
+            keys.add("transformation.passive.water_breathing");
+        }
+        if (isSensitiveToWater(type)) {
+            keys.add("transformation.passive.water_sensitive");
+        }
+        if (burnsInDaylight(type)) {
+            keys.add("transformation.passive.burns_in_daylight");
+        }
+        if (meltsInHotBiome(type)) {
+            keys.add("transformation.passive.melts_in_hot_biome");
+        }
+        return keys;
     }
 
     /**

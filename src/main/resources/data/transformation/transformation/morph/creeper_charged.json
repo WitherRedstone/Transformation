@@ -9,6 +9,7 @@
   },
   "ability": {
     "type": "creeper_explode",
+    "description": "transformation.ability.desc.creeper_explode_charged",
     "cooldown_ticks": 200,
     "params": {
       "power": 6.0

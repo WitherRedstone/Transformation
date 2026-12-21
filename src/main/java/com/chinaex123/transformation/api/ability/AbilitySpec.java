@@ -20,12 +20,14 @@ import java.util.function.Function;
  * @param cooldownTicks 覆盖技能的默认冷却刻数，为空时使用技能自身的默认值
  * @param params        技能参数，键为参数名、值为数字或字符串
  * @param effects       技能携带的状态效果列表，对应 ability.effects
+ * @param description   主动技能说明，可写本地化键或直接文本，对应 ability.description
  */
 public record AbilitySpec(
         String id,
         Optional<Integer> cooldownTicks,
         Map<String, Either<Double, String>> params,
-        List<EffectSpec> effects
+        List<EffectSpec> effects,
+        Optional<String> description
 ) {
     /** 技能参数的编解码器，每个参数值可以是数字或字符串。 */
     public static final Codec<Map<String, Either<Double, String>>> PARAMS_CODEC =
@@ -36,7 +38,8 @@ public record AbilitySpec(
             Codec.STRING.fieldOf("type").forGetter(AbilitySpec::id),
             Codec.intRange(0, 1_000_000).optionalFieldOf("cooldown_ticks").forGetter(AbilitySpec::cooldownTicks),
             PARAMS_CODEC.optionalFieldOf("params", Map.of()).forGetter(AbilitySpec::params),
-            EffectSpec.CODEC.listOf().optionalFieldOf("effects", List.of()).forGetter(AbilitySpec::effects)
+            EffectSpec.CODEC.listOf().optionalFieldOf("effects", List.of()).forGetter(AbilitySpec::effects),
+            Codec.STRING.optionalFieldOf("description").forGetter(AbilitySpec::description)
     ).apply(instance, AbilitySpec::new));
 
     /** 对外暴露的编解码器，字符串写法与对象写法都可接受。 */
@@ -60,7 +63,7 @@ public record AbilitySpec(
      * @return 不带冷却覆盖与参数的技能配置
      */
     public static AbilitySpec simple(String id) {
-        return new AbilitySpec(id, Optional.empty(), Map.of(), List.of());
+        return new AbilitySpec(id, Optional.empty(), Map.of(), List.of(), Optional.empty());
     }
 
     /**
@@ -69,7 +72,7 @@ public record AbilitySpec(
      * @return 可以写成纯字符串形式时返回 true
      */
     public boolean isSimple() {
-        return this.cooldownTicks.isEmpty() && this.params.isEmpty() && this.effects.isEmpty();
+        return this.cooldownTicks.isEmpty() && this.params.isEmpty() && this.effects.isEmpty() && this.description.isEmpty();
     }
 
     /**

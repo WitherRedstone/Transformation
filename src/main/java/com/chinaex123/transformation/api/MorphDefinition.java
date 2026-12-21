@@ -1,6 +1,7 @@
 package com.chinaex123.transformation.api;
 
 import com.chinaex123.transformation.api.ability.AbilitySpec;
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Function;
 
 /**
  * 单个形变的完整定义，来自数据包 data/<命名空间>/transformation/morph/<名称>.json。
@@ -22,7 +24,8 @@ import java.util.*;
  * name_color 名字颜色，格式为 #RRGGBB；category 分类，可选 animal 或 monster，不写则自动归类；
  * xp_levels 消耗的经验等级；xp_points 消耗的经验值；items 消耗的物品列表，每项含 item 与 count；
  * attributes 形变后玩家的属性目标值；ability 技能配置，可写技能 id 字符串或含 type/cooldown_ticks/params 的对象；
- * variant 实体变体数据，对应实体 NBT 片段，用于区分同一实体类型的特殊形态（例如闪电苦力怕的 powered）。
+ * variant 实体变体数据，对应实体 NBT 片段，用于区分同一实体类型的特殊形态（例如闪电苦力怕的 powered）；
+ * passive 被动说明，可写本地化键或直接文本，按住 Shift 悬停卡片时显示（可自动特征之外额外补充）。
  *
  * @param entity     生物类型的资源 id，必填
  * @param name       自定义显示名字，为空时取实体本地化名
@@ -34,6 +37,7 @@ import java.util.*;
  * @param attributes 形变后玩家的属性目标值，键为属性名、值为绝对值
  * @param ability    技能配置，为空时按生物类型回退到默认技能
  * @param variant    实体变体数据，套在实体 NBT 上；为空表示该实体类型的基础形态
+ * @param passive    额外被动说明列表，每项为本地化键或直接文本
  */
 public record MorphDefinition(
         ResourceLocation entity,
@@ -45,10 +49,16 @@ public record MorphDefinition(
         List<MorphCost.ItemCost> items,
         Map<String, Double> attributes,
         Optional<AbilitySpec> ability,
-        Optional<CompoundTag> variant
+        Optional<CompoundTag> variant,
+        List<String> passive
 ) {
     /** RGB 颜色编解码器，解析 #RRGGBB 字符串并写成大写十六进制。 */
     public static final Codec<Integer> RGB_COLOR = Codec.STRING.comapFlatMap(MorphDefinition::parseColor, MorphDefinition::formatColor);
+
+    /** 被动说明的编解码器，支持单个字符串或字符串数组两种写法。 */
+    private static final Codec<List<String>> PASSIVE_CODEC = Codec.either(Codec.STRING, Codec.STRING.listOf()).xmap(
+            either -> either.map(List::of, Function.identity()),
+            list -> list.size() == 1 ? Either.left(list.getFirst()) : Either.right(list));
 
     /** 形变定义的编解码器，各可选字段带缺省值，数量字段有范围限制。 */
     public static final Codec<MorphDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -61,8 +71,10 @@ public record MorphDefinition(
             MorphCost.ItemCost.CODEC.listOf().optionalFieldOf("items", List.of()).forGetter(MorphDefinition::items),
             Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("attributes", Map.of()).forGetter(MorphDefinition::attributes),
             AbilitySpec.CODEC.optionalFieldOf("ability").forGetter(MorphDefinition::ability),
-            CompoundTag.CODEC.optionalFieldOf("variant").forGetter(MorphDefinition::variant)
+            CompoundTag.CODEC.optionalFieldOf("variant").forGetter(MorphDefinition::variant),
+            PASSIVE_CODEC.optionalFieldOf("passive", List.of()).forGetter(MorphDefinition::passive)
     ).apply(instance, MorphDefinition::new));
+
 
     /**
      * 紧凑构造器，把列表与映射固定为不可变副本。
@@ -73,6 +85,7 @@ public record MorphDefinition(
         items = List.copyOf(items);
         attributes = Map.copyOf(attributes);
         variant = variant.map(CompoundTag::copy);
+        passive = List.copyOf(passive);
     }
 
     /**

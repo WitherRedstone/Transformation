@@ -6,6 +6,7 @@
   "xp_levels": 1,
   "ability": {
     "type": "creeper_explode",
+    "description": "transformation.ability.desc.creeper_explode",
     "cooldown_ticks": 200,
     "params": {
       "power": 3.0

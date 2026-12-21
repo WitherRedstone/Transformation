@@ -4,6 +4,7 @@
   "xp_levels": 1,
   "ability": {
     "type": "ghast_fireball",
+    "description": "transformation.ability.desc.ghast_fireball",
     "cooldown_ticks": 60,
     "params": {
       "explosion_power": 1

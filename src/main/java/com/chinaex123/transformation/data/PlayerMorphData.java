@@ -13,6 +13,7 @@ import java.util.*;
  * 挂在玩家身上的形变进度数据。
  * <p>
  * unlocked 保存已收录的形变 id，favorites 保存收藏的形变 id，
+ * killCounts 保存每个形变对应生物的击杀计数，
  * currentMorph 保存当前正在使用的形变 id，为 null 表示人类形态。
  * 通过 MorphApi 读写，修改后必须触发同步。
  */
@@ -23,6 +24,9 @@ public final class PlayerMorphData {
 
     /** 已收藏的形变 id。 */
     private final Set<ResourceLocation> favorites = new LinkedHashSet<>();
+
+    /** 形变 id 到对应生物击杀次数的映射。 */
+    private final Map<ResourceLocation, Integer> killCounts = new LinkedHashMap<>();
 
     /** 当前形变 id，null 表示人类形态。 */
     @Nullable
@@ -48,9 +52,23 @@ public final class PlayerMorphData {
      * @param currentMorph 当前形变 id，为空表示人类形态
      */
     public PlayerMorphData(List<ResourceLocation> unlocked, List<ResourceLocation> favorites, Optional<ResourceLocation> currentMorph) {
+        this(unlocked, favorites, currentMorph, Map.of());
+    }
+
+    /**
+     * 按存档或网络数据创建进度数据，包含击杀计数。
+     *
+     * @param unlocked     已收录的形变 id 列表
+     * @param favorites    已收藏的形变 id 列表
+     * @param currentMorph 当前形变 id，为空表示人类形态
+     * @param killCounts   形变 id 到击杀次数的映射
+     */
+    public PlayerMorphData(List<ResourceLocation> unlocked, List<ResourceLocation> favorites,
+                           Optional<ResourceLocation> currentMorph, Map<ResourceLocation, Integer> killCounts) {
         this.unlocked.addAll(unlocked);
         this.favorites.addAll(favorites);
         this.currentMorph = currentMorph.orElse(null);
+        this.killCounts.putAll(killCounts);
     }
 
     /**
@@ -78,6 +96,37 @@ public final class PlayerMorphData {
      */
     public Optional<ResourceLocation> currentMorph() {
         return Optional.ofNullable(this.currentMorph);
+    }
+
+    /**
+     * 获取指定形变的击杀计数。
+     *
+     * @param morphId 形变 id
+     * @return 击杀次数，从未击杀过返回 0
+     */
+    public int killCount(ResourceLocation morphId) {
+        return this.killCounts.getOrDefault(morphId, 0);
+    }
+
+    /**
+     * 给指定形变的击杀计数加一。
+     *
+     * @param morphId 形变 id
+     * @return 增加后的击杀次数
+     */
+    public int incrementKill(ResourceLocation morphId) {
+        int next = this.killCount(morphId) + 1;
+        this.killCounts.put(morphId, next);
+        return next;
+    }
+
+    /**
+     * 获取全部击杀计数。
+     *
+     * @return 不可修改的形变 id 到击杀次数的映射
+     */
+    public Map<ResourceLocation, Integer> killCounts() {
+        return Collections.unmodifiableMap(this.killCounts);
     }
 
     /**
@@ -189,11 +238,13 @@ public final class PlayerMorphData {
         this.ambientSoundChance = chance;
     }
 
-    /** 用于存档与数据包读写的编解码器，三个字段均有缺省值。 */
+    /** 用于存档与数据包读写的编解码器，各字段均有缺省值，老存档缺少击杀计数时读为空映射。 */
     public static final Codec<PlayerMorphData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ResourceLocation.CODEC.listOf().optionalFieldOf("unlocked", List.of()).forGetter(data -> List.copyOf(data.unlocked)),
             ResourceLocation.CODEC.listOf().optionalFieldOf("favorites", List.of()).forGetter(data -> List.copyOf(data.favorites)),
-            ResourceLocation.CODEC.optionalFieldOf("current").forGetter(data -> Optional.ofNullable(data.currentMorph))
+            ResourceLocation.CODEC.optionalFieldOf("current").forGetter(data -> Optional.ofNullable(data.currentMorph)),
+            Codec.unboundedMap(ResourceLocation.CODEC, Codec.intRange(0, Integer.MAX_VALUE))
+                    .optionalFieldOf("kill_counts", Map.of()).forGetter(data -> Map.copyOf(data.killCounts))
     ).apply(instance, PlayerMorphData::new));
 
     /** 服务端与客户端之间的网络同步编解码器，依次写入收录、收藏与当前形态。 */
@@ -217,7 +268,12 @@ public final class PlayerMorphData {
                 favorites.add(buf.readResourceLocation());
             }
             ResourceLocation current = buf.readBoolean() ? buf.readResourceLocation() : null;
-            return new PlayerMorphData(unlocked, favorites, Optional.ofNullable(current));
+            int killSize = buf.readVarInt();
+            Map<ResourceLocation, Integer> killCounts = new LinkedHashMap<>();
+            for (int i = 0; i < killSize; i++) {
+                killCounts.put(buf.readResourceLocation(), buf.readVarInt());
+            }
+            return new PlayerMorphData(unlocked, favorites, Optional.ofNullable(current), killCounts);
         }
 
         /**
@@ -241,6 +297,11 @@ public final class PlayerMorphData {
                 buf.writeResourceLocation(data.currentMorph);
             } else {
                 buf.writeBoolean(false);
+            }
+            buf.writeVarInt(data.killCounts.size());
+            for (Map.Entry<ResourceLocation, Integer> entry : data.killCounts.entrySet()) {
+                buf.writeResourceLocation(entry.getKey());
+                buf.writeVarInt(entry.getValue());
             }
         }
     };

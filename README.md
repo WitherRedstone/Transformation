@@ -10,7 +10,8 @@
   - 顶部页签：**形变**（已收录，可切换） / **图鉴**（游戏内所有生物，未收录显示剪影）。
   - 左侧分类：**生物** / **怪物**（形变页在怪物下方多一个 **收藏**）。
   - 卡片：生物模型、名字、血量；模型朝向跟随鼠标视角（转角按体型自适应：限制最宽处横向摆动 ≤6px，最大转角 15°~60°，俯仰 ≤±20°；宽长体型如蜘蛛转得小、窄高体型转得多）；左键形变为该生物（当前形态则取消形变），右键收藏 / 取消收藏；滚轮按行翻页，也可按住右侧滚动条上下拖拽；关闭界面后再次按 `O` 打开会恢复到上次的页签、分类与滚动位置。
-- 被动特性：火焰免疫类生物（烈焰人、岩浆怪、炽足兽等）免疫火焰与岩浆；水生生物（鱼、鱿鱼、溺尸、守卫者等）可在水下呼吸；烈焰人、末影人、炽足兽、雪傀儡接触水会受伤；鸡形变获得缓降效果，下落速度受限且落地不摔伤。
+  - 卡片悬停提示：除生命值、收录状态、代价与操作提示外，还会显示该生物拥有技能/被动的提示与击杀计数；击杀计数按形变分别累计、重复击杀也会增加，超过 10000 显示为 `10000+`。按住 `Shift` 悬停会显示精确击杀计数，并展开「主动技能：…」与「被动：…」详细说明（被动由实际生效的特性自动推导，也可在 JSON 里补充，见下文）。
+- 被动特性：火焰免疫类生物（烈焰人、岩浆怪、炽足兽等）免疫火焰与岩浆；水生生物（鱼、鱿鱼、溺尸、守卫者等）可在水下呼吸；烈焰人、末影人、炽足兽、雪傀儡接触水会受伤；鸡形变获得缓降效果，下落速度受限且落地不摔伤，下落时鸡模型的左右翅膀会像原版鸡一样扇动；原本能飞的生物（悦灵、蝙蝠、蜜蜂、烈焰人、恶魂、鹦鹉、幻翼、恼鬼等）形变后保留飞行能力，双击空格切换飞行，取消形变自动收回。
 - 音效：形变后受伤、死亡、落地音效与脚步声改用形变生物自己的音效（通过假实体调用生物音效逻辑，脚步声按玩家位置播放）；有环境音的生物按环境音间隔随机播放环境音。
 - 环境与温度：骷髅、流浪者、僵尸、僵尸村民、溺尸、幻翼形变后白天暴露在阳光下会燃烧（戴头盔先消耗头盔耐久，损坏后清空头盔栏）；雪傀儡形变在 `snow_golem_melts` 群系持续受到 1 点火焰伤害；蝙蝠形变获得夜视效果。创造模式、旁观与死亡状态不触发燃烧与高温伤害。
 - AI 同类免战：形变成某种生物后，同类型的生物不会主动把玩家选作攻击目标，已在追击的也会放弃；玩家对任意生物造成伤害（近战、弓箭、三叉戟等）后进入 15 秒敌意状态，期间所有敌对生物恢复主动攻击。
@@ -41,7 +42,8 @@
   ],
   "attributes": { "max_health": 20.0 }, // 可选，覆盖自动继承的属性目标值（绝对值）
   "ability": "creeper_explode",       // 可选，技能 id 或对象；不写按生物类型回退默认技能，"none" 关闭技能
-  "variant": { "powered": true }      // 可选，实体变体 NBT；写了的定义是与基础形态不同的变体卡片
+  "variant": { "powered": true },     // 可选，实体变体 NBT；写了的定义是与基础形态不同的变体卡片
+  "passive": "transformation.passive.slow_falling" // 可选，额外被动说明，字符串或字符串数组，可写本地化键或直接文本
 }
 ```
 
@@ -109,11 +111,12 @@
 ```
 
 ```json
-// 写法 2：对象写法，冷却与参数全由 JSON 控制（内置带技能的 JSON 都是这种写法）
+// 写法 2：对象写法，冷却、参数与技能说明全由 JSON 控制（内置带技能的 JSON 都是这种写法）
 {
   "entity": "minecraft:ghast",
   "ability": {
     "type": "ghast_fireball",
+    "description": "transformation.ability.desc.ghast_fireball",
     "cooldown_ticks": 60,
     "params": { "explosion_power": 1 }
   }
@@ -159,6 +162,8 @@
 
 冷却规则：`ability.cooldown_ticks` 单位为游戏刻（20 刻 = 1 秒），写在对象里就会覆盖该技能的默认冷却，写 `0` 表示无冷却；不写则用技能的默认冷却。内置 12 个带技能的生物 JSON 已全部显式写上 `cooldown_ticks` 与伤害相关参数，直接改数值即可调整。
 
+说明文本：`ability.description` 与顶层 `passive` 都可以写**本地化键**（如 `transformation.ability.desc.creeper_explode`、`transformation.passive.flight`，在 `assets/<命名空间>/lang/zh_cn.json` 等语言文件里定义）或直接写文字；游戏内会先查当前语言是否存在该键，存在就按语言文件翻译显示，不存在就原样显示文本。不写 `ability.description` 时按技能 id 默认查找内置键 `transformation.ability.desc.<技能id>`。`passive` 可写单个字符串或字符串数组，按住 Shift 悬停卡片时与自动推导的被动一起显示（同一本地化键自动去重）。
+
 内置技能 id 与可配参数如下（参数写在 `params` 里，不写用默认值；`cooldown_ticks` 不写用默认冷却）：
 
 - `creeper_explode`：默认冷却 200 刻（10 秒）；参数 `power`（3.0）、`fire`（false）、`break_blocks`（true）；原地引发与苦力怕相同的爆炸，受 mobGriefing 规则控制是否破坏方块，`break_blocks` 写 false 则只炸不毁方块；爆炸不会伤害释放者自己，也不会把释放者击退
@@ -175,6 +180,16 @@
 - `damage_ray`：默认冷却 40 刻（2 秒）；参数 `range`（15）、`damage`（8）、`knockback`（0.5）、`bypass_armor`（false）；通用伤害射线，沿视线命中射线上所有生物并击退，`bypass_armor` 为 true 时改用无视护甲的魔法伤害
 - `damage_area`：默认冷却 60 刻（3 秒）；参数 `radius`（4）、`damage`（6）、`knockback`（0.5）、`bypass_armor`（false）；通用范围伤害，对自身周围半径内生物造成伤害并向外击退，不含释放者自己
 - `apply_effects`：默认冷却 200 刻（10 秒）；参数 `target`（self，可写 nearby 对周围生物生效）、`radius`（5，nearby 时作用半径）、`include_self`（false，nearby 时是否也加给自己）；配合 `ability.effects` 数组使用，把列出的状态效果加给目标，未知效果 id 会记一次警告并跳过，没有任何有效效果时不进冷却
+
+被动说明：按住 Shift 时，被动会优先按实际生效的特性自动推导并显示——夜视（蝙蝠）、缓降（鸡）、飞行（`transformation:can_fly` 标签）、火焰免疫（`fireImmune` 生物）、水下呼吸（`can_breathe_under_water` 标签）、怕水（`water_sensitive` 标签）、日光燃烧（`burns_in_daylight` 标签）、高温融化（`melts_in_hot_biome` 标签）；想额外补充或给模组生物写自定义被动时在 JSON 里加 `passive` 即可，例如：
+
+```json
+// 单个本地化键或文本
+{ "entity": "minecraft:chicken", "passive": "transformation.passive.slow_falling" }
+
+// 多个：本地化键与直接文本混用
+{ "entity": "mymod:sky_whale", "passive": ["transformation.passive.flight", "可以在云层上滑翔"] }
+```
 
 - 伤害参数：爆炸类用 `creeper_explode.power`、`ghast_fireball.explosion_power`；音爆用 `sonic_boom.damage` / `knockback` / `range`；所有技能都能用 `damage_ray` / `damage_area` 自由配伤害、范围、击退与是否穿甲。原版投掷物与尖牙的伤害由原版类固定（`evoker_fangs` 尖牙 6 点、`llama_spit` 1 点、`snowball_volley` 雪球无直接伤害），需要自定义数值时用 `damage_ray` / `damage_area` 或爆炸参数。
 - 内置 12 个带技能的生物（creeper、enderman、endermite、blaze、ghast、evoker、witch、snow_golem、llama、trader_llama、warden、cow）的 JSON 里已经写了 `ability`（闪电苦力怕变体另外配了威力 6 的 `creeper_explode`），其余生物没写也没有默认技能。
@@ -209,6 +224,7 @@
   - `transformation:burns_in_daylight`（默认：skeleton、stray、zombie、zombie_villager、drowned、phantom）——白天阳光燃烧。
   - `transformation:water_sensitive`（默认：blaze、enderman、strider、snow_golem）——接触水受伤。
   - `transformation:melts_in_hot_biome`（默认：snow_golem）——在 `snow_golem_melts` 群系持续受伤。
+  - `transformation:can_fly`（默认：allay、bat、bee、blaze、ender_dragon、ghast、parrot、phantom、vex、wither）——形变后保留飞行能力（双击空格切换飞行）。
   - 火焰免疫直接读 `EntityType.fireImmune()`，水下呼吸读原版 `#minecraft:can_breathe_under_water` 标签，模组生物只要类型注册时设置或数据包打标签即可生效。
 - **同类免战**：`json` 里写任意模组生物，形变成该生物后同 `EntityType` 的模组生物自动免战，无需额外适配。除了原版 `NearestAttackableTargetGoal` 与 `TargetGoal` 两处拦截，还在 `Mob.setTarget` 入口统一过滤，Brain 驱动（猪灵、疣猪兽等）与模组自定义索敌只要走 `setTarget` 也会被拦下。需要“同族跨类型”“捕食者/猎物”等规则时用 API 追加：
   ```java

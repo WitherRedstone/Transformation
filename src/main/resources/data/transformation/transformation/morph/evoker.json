@@ -4,6 +4,7 @@
   "xp_levels": 1,
   "ability": {
     "type": "evoker_fangs",
+    "description": "transformation.ability.desc.evoker_fangs",
     "cooldown_ticks": 100
   }
 }

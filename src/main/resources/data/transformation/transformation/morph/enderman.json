@@ -4,6 +4,7 @@
   "xp_levels": 1,
   "ability": {
     "type": "enderman_teleport",
+    "description": "transformation.ability.desc.enderman_teleport",
     "cooldown_ticks": 40
   }
 }

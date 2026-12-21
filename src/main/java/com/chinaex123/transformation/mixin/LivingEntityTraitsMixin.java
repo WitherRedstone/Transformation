@@ -72,9 +72,9 @@ public abstract class LivingEntityTraitsMixin {
             return;
         }
         EntityType<?> type = MorphTraits.currentType(player);
-        if (type == EntityType.BAT && MobEffects.NIGHT_VISION.equals(effect)) {
+        if (MorphTraits.hasNightVision(type) && MobEffects.NIGHT_VISION.equals(effect)) {
             cir.setReturnValue(true);
-        } else if (type == EntityType.CHICKEN && MobEffects.SLOW_FALLING.equals(effect)) {
+        } else if (MorphTraits.hasSlowFalling(type) && MobEffects.SLOW_FALLING.equals(effect)) {
             cir.setReturnValue(true);
         }
     }
@@ -91,9 +91,9 @@ public abstract class LivingEntityTraitsMixin {
             return;
         }
         EntityType<?> type = MorphTraits.currentType(player);
-        if (type == EntityType.BAT && MobEffects.NIGHT_VISION.equals(effect)) {
+        if (MorphTraits.hasNightVision(type) && MobEffects.NIGHT_VISION.equals(effect)) {
             cir.setReturnValue(new MobEffectInstance(MobEffects.NIGHT_VISION, 100000, 0, false, false));
-        } else if (type == EntityType.CHICKEN && MobEffects.SLOW_FALLING.equals(effect)) {
+        } else if (MorphTraits.hasSlowFalling(type) && MobEffects.SLOW_FALLING.equals(effect)) {
             cir.setReturnValue(new MobEffectInstance(MobEffects.SLOW_FALLING, 100000, 0, false, false));
         }
     }

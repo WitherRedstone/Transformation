@@ -4,6 +4,7 @@
   "xp_levels": 1,
   "ability": {
     "type": "sonic_boom",
+    "description": "transformation.ability.desc.sonic_boom",
     "cooldown_ticks": 200,
     "params": {
       "range": 15,

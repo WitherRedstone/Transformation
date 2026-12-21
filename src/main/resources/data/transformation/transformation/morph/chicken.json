@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:chicken",
   "category": "animal",
-  "xp_points": 100
+  "xp_points": 100,
+  "passive": "transformation.passive.slow_falling"
 }

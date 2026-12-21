@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.*;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -19,6 +20,8 @@ import java.util.Set;
  * 目标值由两部分合并：形变生物类型的默认属性自动继承，再叠加 JSON 里 attributes 的覆盖项。
  * 配置值是形变后该属性的绝对值，例如 max_health 填 10.0 表示形变后最大生命为 10。
  * 实现上按目标值减玩家原版基础值注册 ADD_VALUE 修饰符，取消形变时按固定 id 全部移除。
+ * 此外，形变为飞行生物时会临时给 NeoForge 的 creative_flight 属性加一级，
+ * 让玩家可以通过双击空格切换飞行，取消形变时一并移除。
  */
 public final class MorphAttributes {
 
@@ -33,6 +36,10 @@ public final class MorphAttributes {
     }
 
     private static final Map<String, Binding> BINDINGS = createBindings();
+
+    /** 形变飞行能力修饰符的固定 id，加在 NeoForge 的 creative_flight 属性上。 */
+    private static final ResourceLocation FLIGHT_MODIFIER_ID =
+            ResourceLocation.fromNamespaceAndPath(Transformation.MODID, "morph_flight");
 
     private MorphAttributes() {
     }
@@ -105,6 +112,12 @@ public final class MorphAttributes {
         }
         targets.putAll(overrides);
         apply(entity, targets);
+        if (morphType != null && MorphTraits.canFly(morphType)) {
+            AttributeInstance flight = entity.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
+            if (flight != null) {
+                flight.addTransientModifier(new AttributeModifier(FLIGHT_MODIFIER_ID, 1.0D, AttributeModifier.Operation.ADD_VALUE));
+            }
+        }
     }
 
     /**
@@ -199,6 +212,10 @@ public final class MorphAttributes {
             if (instance != null) {
                 instance.removeModifier(modifierId(binding.key()));
             }
+        }
+        AttributeInstance flight = entity.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
+        if (flight != null) {
+            flight.removeModifier(FLIGHT_MODIFIER_ID);
         }
     }
 

@@ -46,9 +46,6 @@ public final class MorphApi {
      */
     public static void markHostility(Player player) {
         Level level = player.level();
-        if (level == null) {
-            return;
-        }
         data(player).setHostilityUntil(level.getGameTime() + HOSTILITY_DURATION);
     }
 
@@ -60,7 +57,7 @@ public final class MorphApi {
      */
     public static boolean isHostile(Player player) {
         Level level = player.level();
-        return level != null && data(player).hostilityUntil() > level.getGameTime();
+        return data(player).hostilityUntil() > level.getGameTime();
     }
 
     /**
@@ -303,6 +300,33 @@ public final class MorphApi {
         }
         sync(player);
         return true;
+    }
+
+    /**
+     * 记录一次击杀并同步到客户端。
+     * <p>
+     * 击杀计数按形变 id 累计，与是否首次收录无关；每次击杀都会更新并同步。
+     *
+     * @param player  服务端玩家
+     * @param morphId 形变 id
+     * @return 累加后的击杀次数
+     */
+    public static int recordKill(ServerPlayer player, ResourceLocation morphId) {
+        PlayerMorphData data = data(player);
+        int count = data.incrementKill(morphId);
+        sync(player);
+        return count;
+    }
+
+    /**
+     * 读取某个形变对应生物的击杀计数。
+     *
+     * @param player  玩家实例，客户端与服务端通用
+     * @param morphId 形变 id
+     * @return 击杀次数，从未击杀过返回 0
+     */
+    public static int killCount(Player player, ResourceLocation morphId) {
+        return data(player).killCount(morphId);
     }
 
     /**

@@ -156,7 +156,12 @@ public final class MorphEvents {
             return;
         }
         Optional<ResourceLocation> morphId = MorphApi.morphIdFor(level.registryAccess(), victim);
-        if (morphId.isEmpty() || !MorphApi.unlock(player, morphId.get())) {
+        if (morphId.isEmpty()) {
+            return;
+        }
+        boolean newlyUnlocked = MorphApi.unlock(player, morphId.get());
+        MorphApi.recordKill(player, morphId.get());
+        if (!newlyUnlocked) {
             return;
         }
         player.displayClientMessage(Component.translatable("transformation.message.unlocked"), true);

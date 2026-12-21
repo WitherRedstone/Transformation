@@ -14,49 +14,51 @@ public final class GuiTextures {
     /** 贴图根目录前缀，拼接在模组命名空间之后。 */
     private static final String ROOT = "textures/gui/";
 
-    /** 图鉴主面板背景贴图。 */
+    /** O 键界面主面板底板贴图，居中铺满整个形变/图鉴窗口背景。 */
     public static final ResourceLocation PANEL = rl("panel.png");
 
-    /** 顶部分类标签的常态贴图。 */
+    /** 顶部页签按钮（形变 / 图鉴）未选中且未悬停时的常态贴图。 */
     public static final ResourceLocation TAB_NORMAL = rl("tab_normal.png");
-    /** 顶部分类标签的悬停贴图。 */
+    /** 顶部页签按钮（形变 / 图鉴）未选中且鼠标悬停时的贴图。 */
     public static final ResourceLocation TAB_HOVER = rl("tab_hover.png");
-    /** 顶部分类标签的选中贴图。 */
+    /** 顶部页签按钮（形变 / 图鉴）处于当前页签时的选中贴图。 */
     public static final ResourceLocation TAB_SELECTED = rl("tab_selected.png");
 
-    /** 左侧分组按钮的常态贴图。 */
+    /** 左侧分类按钮（生物 / 怪物 / 收藏）未选中且未悬停时的常态贴图。 */
     public static final ResourceLocation SIDE_NORMAL = rl("side_normal.png");
-    /** 左侧分组按钮的悬停贴图。 */
+    /** 左侧分类按钮（生物 / 怪物 / 收藏）未选中且鼠标悬停时的贴图。 */
     public static final ResourceLocation SIDE_HOVER = rl("side_hover.png");
-    /** 左侧分组按钮的选中贴图。 */
+    /** 左侧分类按钮（生物 / 怪物 / 收藏）处于当前分类时的选中贴图。 */
     public static final ResourceLocation SIDE_SELECTED = rl("side_selected.png");
 
-    /** 形变卡片的常态贴图。 */
+    /** 卡片网格中已收录形变卡片的常态贴图，用于非当前形态且鼠标未悬停的卡片。 */
     public static final ResourceLocation CARD_NORMAL = rl("card_normal.png");
-    /** 形变卡片的悬停贴图。 */
+    /** 已收录形变卡片在鼠标悬停且不是当前形态时的贴图。 */
     public static final ResourceLocation CARD_HOVER = rl("card_hover.png");
-    /** 形变卡片的选中贴图。 */
+    /** 卡片网格中当前正在使用的形变卡片贴图，带金色选中边框。 */
     public static final ResourceLocation CARD_SELECTED = rl("card_selected.png");
 
-    /** 未收录形变卡片的贴图。 */
+    /** 图鉴中未收录或暂无形变定义的卡片底图，配合遮罩把模型压成剪影。 */
     public static final ResourceLocation CARD_LOCKED = rl("card_locked.png");
+    /** 未收录或暂无形变定义的卡片在鼠标悬停时的底图，边框比常态略亮。 */
+    public static final ResourceLocation CARD_LOCKED_HOVER = rl("card_locked_hover.png");
 
-    /** 覆盖在已收录卡片上的未解锁标记贴图。 */
+    /** 盖在未收录卡片模型上的半透明深色遮罩贴图，用于显示剪影。 */
     public static final ResourceLocation CARD_LOCKED_OVERLAY = rl("card_locked_overlay.png");
 
-    /** 心形图标贴图，用于显示消耗经验等级。 */
+    /** 卡片底部生命值行左侧的心形图标贴图。 */
     public static final ResourceLocation ICON_HEART = rl("icon_heart.png");
-    /** 星形图标贴图，用于显示收藏状态。 */
+    /** 已收藏卡片右上角的星标贴图。 */
     public static final ResourceLocation ICON_STAR = rl("icon_star.png");
 
-    /** 关闭按钮的常态贴图。 */
+    /** 界面右上角关闭按钮未悬停时的常态贴图。 */
     public static final ResourceLocation CLOSE_NORMAL = rl("close_normal.png");
-    /** 关闭按钮的悬停贴图。 */
+    /** 界面右上角关闭按钮在鼠标悬停时的贴图。 */
     public static final ResourceLocation CLOSE_HOVER = rl("close_hover.png");
 
-    /** 滚动条轨道贴图。 */
+    /** 卡片网格右侧滚动条的轨道贴图，条目超过三行时出现。 */
     public static final ResourceLocation SCROLL_TRACK = rl("scroll_track.png");
-    /** 滚动条滑块贴图。 */
+    /** 卡片网格右侧滚动条的滑块贴图，按高度三段拉伸绘制。 */
     public static final ResourceLocation SCROLL_THUMB = rl("scroll_thumb.png");
 
     /** 主面板宽度，单位像素。 */

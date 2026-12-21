@@ -4,6 +4,7 @@
   "xp_levels": 1,
   "ability": {
     "type": "blaze_fireball",
+    "description": "transformation.ability.desc.blaze_fireball",
     "cooldown_ticks": 30
   }
 }

@@ -4,6 +4,7 @@
   "xp_points": 100,
   "ability": {
     "type": "snowball_volley",
+    "description": "transformation.ability.desc.snowball_volley",
     "cooldown_ticks": 30
   }
 }

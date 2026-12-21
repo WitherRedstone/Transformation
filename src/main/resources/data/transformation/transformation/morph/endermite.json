@@ -4,6 +4,7 @@
   "xp_levels": 1,
   "ability": {
     "type": "endermite_teleport",
+    "description": "transformation.ability.desc.endermite_teleport",
     "cooldown_ticks": 80
   }
 }

@@ -4,6 +4,7 @@
   "xp_levels": 1,
   "ability": {
     "type": "witch_potion",
+    "description": "transformation.ability.desc.witch_potion",
     "cooldown_ticks": 60
   }
 }

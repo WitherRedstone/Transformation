@@ -3,9 +3,11 @@ package com.chinaex123.transformation.client.render;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -109,7 +111,33 @@ public final class PlayerMorphDummies {
             float speed = player.walkAnimation.speed();
             dummy.walkAnimation.setSpeed(speed);
             dummy.walkAnimation.update(speed, 1.0F);
+            if (dummy instanceof Chicken chicken) {
+                tickChickenWings(chicken, player);
+            }
         }
+    }
+
+    /**
+     * 推进鸡形变假实体的翅膀扇动状态。
+     * <p>
+     * 假实体不进入世界也不会执行 aiStep，这里按玩家是否离地手工推进原版 Chicken 的
+     * flap 相关字段：离地时翅膀扇动加速并持续扑腾，落地后减速停下；
+     * 配合 ChickenRenderer 的插值，下落时左右翅膀会持续摆动。
+     *
+     * @param chicken 鸡形变假实体
+     * @param player  对应的玩家
+     */
+    private static void tickChickenWings(Chicken chicken, Player player) {
+        chicken.oFlap = chicken.flap;
+        chicken.oFlapSpeed = chicken.flapSpeed;
+        boolean airborne = !player.onGround();
+        chicken.flapSpeed += (airborne ? 4.0F : -1.0F) * 0.3F;
+        chicken.flapSpeed = Mth.clamp(chicken.flapSpeed, 0.0F, 1.0F);
+        if (airborne && chicken.flapping < 1.0F) {
+            chicken.flapping = 1.0F;
+        }
+        chicken.flapping *= 0.9F;
+        chicken.flap += chicken.flapping * 2.0F;
     }
 
     /**
