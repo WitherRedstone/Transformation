@@ -1,0 +1,35 @@
+package com.chinaex123.transformation;
+
+import com.chinaex123.transformation.api.MorphDefinition;
+import com.chinaex123.transformation.api.MorphRegistry;
+import com.chinaex123.transformation.config.MorphConfig;
+import com.chinaex123.transformation.event.MorphEvents;
+import com.chinaex123.transformation.init.MorphAttachments;
+import com.chinaex123.transformation.network.MorphNetwork;
+import com.mojang.logging.LogUtils;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.registries.DataPackRegistryEvent;
+import org.slf4j.Logger;
+
+@Mod(Transformation.MODID)
+public class Transformation {
+    public static final String MODID = "transformation";
+    public static final Logger LOGGER = LogUtils.getLogger();
+
+    public Transformation(IEventBus modEventBus, ModContainer modContainer) {
+        MorphAttachments.register(modEventBus);
+        modContainer.registerConfig(ModConfig.Type.SERVER, MorphConfig.SPEC);
+        modEventBus.addListener((DataPackRegistryEvent.NewRegistry event) ->
+                event.dataPackRegistry(MorphRegistry.KEY, MorphDefinition.CODEC, MorphDefinition.CODEC));
+        modEventBus.addListener(MorphNetwork::register);
+        MorphEvents.register();
+    }
+
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MODID, path);
+    }
+}

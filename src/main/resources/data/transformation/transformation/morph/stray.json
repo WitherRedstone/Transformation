@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:stray",
+  "category": "monster",
+  "xp_levels": 2,
+  "items": [
+    {
+      "item": "minecraft:bone",
+      "count": 2
+    }
+  ]
+}

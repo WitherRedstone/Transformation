@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:creeper",
+  "name": "自爆虫",
+  "name_color": "#7CFC8A",
+  "category": "monster",
+  "xp_levels": 2,
+  "items": [
+    {
+      "item": "minecraft:gunpowder",
+      "count": 2
+    }
+  ]
+}

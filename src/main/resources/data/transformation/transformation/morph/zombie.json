@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:zombie",
+  "category": "monster",
+  "xp_levels": 1,
+  "items": [
+    {
+      "item": "minecraft:rotten_flesh",
+      "count": 2
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:breeze",
+  "category": "monster",
+  "xp_levels": 5,
+  "items": [
+    {
+      "item": "minecraft:breeze_rod",
+      "count": 1
+    }
+  ]
+}

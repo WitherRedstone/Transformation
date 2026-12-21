@@ -1,0 +1,206 @@
+package com.chinaex123.transformation.client;
+
+import com.chinaex123.transformation.api.MorphApi;
+import com.chinaex123.transformation.api.MorphDefinition;
+import com.chinaex123.transformation.client.gui.MorphScreen;
+import com.chinaex123.transformation.client.render.MorphFirstPersonArm;
+import com.chinaex123.transformation.client.render.PlayerMorphDummies;
+import com.chinaex123.transformation.client.render.SoulGhostManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.common.NeoForge;
+
+/**
+ * 客户端事件总入口。
+ * <p>
+ * 负责按键打开界面、形变后的玩家渲染，以及飘魂特效的推进与渲染。
+ */
+public final class ClientMorphEvents {
+
+    private ClientMorphEvents() {
+    }
+
+    /**
+     * 模组总线事件，注册按键。
+     *
+     * @param event 按键注册事件
+     */
+    public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+        event.register(MorphKeys.OPEN_GUI);
+    }
+
+    /**
+     * 游戏总线事件，仅在客户端注册。
+     * <p>
+     * 依次注册客户端 tick、玩家渲染、手臂渲染与关卡渲染阶段四个监听器。
+     */
+    public static void registerGameEvents() {
+        NeoForge.EVENT_BUS.addListener(ClientMorphEvents::onClientTick);
+        NeoForge.EVENT_BUS.addListener(ClientMorphEvents::onRenderPlayerPre);
+        NeoForge.EVENT_BUS.addListener(ClientMorphEvents::onRenderArm);
+        NeoForge.EVENT_BUS.addListener(ClientMorphEvents::onRenderLevelStage);
+    }
+
+    // 事件处理
+
+    /**
+     * 客户端 tick 时处理界面快捷键并推进客户端特效。
+     * <p>
+     * 打开界面的按键只在没有已打开界面且玩家存在时生效；
+     * 同时推进形变假实体动画与飘魂特效寿命。
+     *
+     * @param event 客户端 tick 事件
+     */
+    private static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        while (MorphKeys.OPEN_GUI.consumeClick()) {
+            if (minecraft.screen == null && minecraft.player != null) {
+                minecraft.setScreen(new MorphScreen());
+            }
+        }
+        ClientLevel level = minecraft.level;
+        if (level != null) {
+            PlayerMorphDummies.tick(level);
+        }
+        SoulGhostManager.tick();
+    }
+
+    /**
+     * 玩家形变后的第三人称渲染。
+     * <p>
+     * 取消原版玩家模型渲染，改用假实体渲染目标生物模型。
+     * 每帧从玩家同步位置、朝向、姿态与动画状态，名牌显示玩家自己的名字。
+     * 第一人称看自己、隐身或旁观时交回原版逻辑。
+     *
+     * @param event 玩家渲染前事件
+     */
+    private static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
+        Player player = event.getEntity();
+        Minecraft minecraft = Minecraft.getInstance();
+        if (player == minecraft.player && minecraft.options.getCameraType().isFirstPerson()) {
+            return;
+        }
+        // 隐身或旁观时不接管渲染，交回原版逻辑，隐身后不应露出生物模型
+        if (player.isInvisible() || player.isSpectator()) {
+            return;
+        }
+        ResourceLocation morphId = MorphApi.currentMorphId(player).orElse(null);
+        if (morphId == null) {
+            return;
+        }
+        MorphDefinition definition = MorphApi.currentDefinition(player).orElse(null);
+        if (definition == null) {
+            return;
+        }
+        EntityType<?> type = definition.entityType();
+        if (type == null) {
+            return;
+        }
+        LivingEntity dummy = PlayerMorphDummies.get(player, morphId, type);
+        if (dummy == null) {
+            return;
+        }
+        event.setCanceled(true);
+
+        float partialTick = event.getPartialTick();
+        syncDummy(dummy, player);
+        dummy.setCustomName(player.getDisplayName());
+        dummy.setCustomNameVisible(true);
+
+        EntityRenderer<? super LivingEntity> renderer = minecraft.getEntityRenderDispatcher().getRenderer(dummy);
+        float yaw = Mth.lerp(partialTick, player.yRotO, player.getYRot());
+        renderer.render(dummy, yaw, partialTick, event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight());
+    }
+
+    /**
+     * 第一人称形变手臂渲染。
+     * <p>
+     * 玩家处于形变状态时空手抬手时，取消原版玩家手臂，改用形变生物模型的手部部件渲染。
+     * 模型没有手部部件时只取消原版手臂，第一人称不显示手。隐身后保留原版逻辑。
+     *
+     * @param event 手臂渲染事件
+     */
+    private static void onRenderArm(RenderArmEvent event) {
+        AbstractClientPlayer player = event.getPlayer();
+        Minecraft minecraft = Minecraft.getInstance();
+        if (player != minecraft.player || player.isInvisible() || player.isSpectator()) {
+            return;
+        }
+        ResourceLocation morphId = MorphApi.currentMorphId(player).orElse(null);
+        if (morphId == null) {
+            return;
+        }
+        MorphDefinition definition = MorphApi.currentDefinition(player).orElse(null);
+        if (definition == null || definition.entityType() == null) {
+            return;
+        }
+        LivingEntity dummy = PlayerMorphDummies.get(player, morphId, definition.entityType());
+        if (dummy == null) {
+            return;
+        }
+        EntityRenderer<? super LivingEntity> renderer = minecraft.getEntityRenderDispatcher().getRenderer(dummy);
+        if (!(renderer instanceof LivingEntityRenderer<?, ?> livingRenderer)) {
+            return;
+        }
+        event.setCanceled(true);
+        syncDummy(dummy, player);
+        MorphFirstPersonArm.render(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(),
+                dummy, livingRenderer, event.getArm());
+    }
+
+    /**
+     * 关卡渲染阶段事件，在实体渲染之后绘制飘魂特效。
+     *
+     * @param event 关卡渲染阶段事件
+     */
+    private static void onRenderLevelStage(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            SoulGhostManager.render(event);
+        }
+    }
+
+    /**
+     * 把玩家当前姿态、朝向、受击与挥手动画搬到假实体上。
+     * <p>
+     * 行走动画进度在客户端 tick 里单独同步，这里只复制逐帧变化的姿态与动画字段。
+     *
+     * @param dummy  形变假实体
+     * @param player 对应的玩家
+     */
+    public static void syncDummy(LivingEntity dummy, Player player) {
+        dummy.setPos(player.getX(), player.getY(), player.getZ());
+        dummy.xo = player.xo;
+        dummy.yo = player.yo;
+        dummy.zo = player.zo;
+        dummy.setDeltaMovement(player.getDeltaMovement());
+        dummy.setOnGround(player.onGround());
+        dummy.setYRot(player.getYRot());
+        dummy.setXRot(player.getXRot());
+        dummy.yRotO = player.yRotO;
+        dummy.xRotO = player.xRotO;
+        dummy.yBodyRot = player.yBodyRot;
+        dummy.yBodyRotO = player.yBodyRotO;
+        dummy.yHeadRot = player.yHeadRot;
+        dummy.yHeadRotO = player.yHeadRotO;
+        dummy.setSprinting(player.isSprinting());
+        dummy.setShiftKeyDown(player.isShiftKeyDown());
+        dummy.setSwimming(player.isSwimming());
+        dummy.setPose(player.getPose());
+        dummy.swinging = player.swinging;
+        dummy.swingTime = player.swingTime;
+        dummy.attackAnim = player.attackAnim;
+        dummy.oAttackAnim = player.oAttackAnim;
+        dummy.hurtTime = player.hurtTime;
+        dummy.hurtDuration = player.hurtDuration;
+        dummy.deathTime = player.deathTime;
+    }
+}

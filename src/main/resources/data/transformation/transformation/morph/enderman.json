@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:enderman",
+  "category": "monster",
+  "xp_levels": 4,
+  "items": [
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 1
+    }
+  ]
+}

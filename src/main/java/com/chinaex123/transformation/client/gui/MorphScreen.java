@@ -1,0 +1,1021 @@
+package com.chinaex123.transformation.client.gui;
+
+import com.chinaex123.transformation.api.*;
+import com.chinaex123.transformation.client.MorphKeys;
+import com.chinaex123.transformation.client.render.EntityDummyPool;
+import com.chinaex123.transformation.client.render.EntityPreviewRenderer;
+import com.chinaex123.transformation.config.MorphConfig;
+import com.chinaex123.transformation.data.PlayerMorphData;
+import com.chinaex123.transformation.network.C2SFavoritePayload;
+import com.chinaex123.transformation.network.C2STransformPayload;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 形变与图鉴主界面，按 O 键打开。
+ * <p>
+ * 顶部两个页签为形变与图鉴，左侧分类按钮为生物与怪物，形变页在怪物下方多一个收藏。
+ * 右侧是 5 列卡片网格，每页显示 3 行，支持滚轮按行滚动和拖动滚动条。
+ * 卡片显示生物模型、名字与血量，左键形变，当前形态再点取消，右键切换收藏。
+ * 所有边框、底板与图标都来自 GuiTextures 贴图。
+ */
+public class MorphScreen extends Screen {
+
+    /** 形变页签相对面板左上角的横坐标。 */
+    private static final int TAB_MORPH_X = 84;
+
+    /** 图鉴页签相对面板左上角的横坐标。 */
+    private static final int TAB_BESTIARY_X = 160;
+
+    /** 顶部页签相对面板左上角的纵坐标。 */
+    private static final int TAB_Y = 6;
+
+    /** 关闭按钮的横坐标，按面板右边缘计算。 */
+    private static final int CLOSE_X = GuiTextures.PANEL_W - 20;
+    /** 关闭按钮的纵坐标。 */
+    private static final int CLOSE_Y = 10;
+
+    /** 左侧分类按钮的横坐标。 */
+    private static final int SIDE_X = 8;
+    /** 左侧分类按钮的起始纵坐标。 */
+    private static final int SIDE_Y = 34;
+    /** 左侧分类按钮之间的纵向间距。 */
+    private static final int SIDE_STEP = 22;
+
+    /** 卡片网格相对面板左上角的横坐标。 */
+    private static final int GRID_X = 90;
+    /** 卡片网格相对面板左上角的纵坐标。 */
+    private static final int GRID_Y = 34;
+
+    /** 每行显示的卡片数量。 */
+    private static final int COLS = 5;
+    /** 每页显示的行数。 */
+    private static final int VISIBLE_ROWS = 3;
+
+    /** 卡片网格总高度，由可见行数与卡片间距算出。 */
+    private static final int GRID_H = VISIBLE_ROWS * GuiTextures.CARD_H + (VISIBLE_ROWS - 1) * GuiTextures.CARD_GAP;
+
+    /** 滚动条相对面板左上角的横坐标。 */
+    private static final int SCROLL_X = GuiTextures.PANEL_W - 10;
+    /** 滚动条相对面板左上角的纵坐标。 */
+    private static final int SCROLL_Y = GRID_Y;
+
+    /** 卡片内模型预览区域的上边界。 */
+    private static final int CARD_PREVIEW_TOP = 3;
+    /** 卡片内模型预览区域的下边界。 */
+    private static final int CARD_PREVIEW_BOTTOM = 28;
+    /** 卡片内名字文本的纵坐标。 */
+    private static final int CARD_NAME_Y = 29;
+    /** 卡片内血量文本的纵坐标。 */
+    private static final int CARD_HEART_Y = 39;
+
+    /**
+     * 卡片数据，一个条目对应网格里的一张卡。
+     *
+     * @param morphId    形变 id，未收录的图鉴生物用实体 id 代替
+     * @param definition 形变定义，图鉴里没有定义的生物为 null
+     * @param entityType 用于模型预览与本地化名的实体类型
+     * @param preview    预览假实体，不适合展示的生物为 null
+     * @param name       卡片上显示的生物名字
+     * @param unlocked   卡片是否按已解锁渲染并可点击形变，创造模式下未收录但有定义的生物也为 true
+     * @param collected  是否真正收录过，击杀解锁或配置关闭击杀要求，收藏与已收录提示以它为准
+     * @param favorite   是否收藏，只有已收录的形变才可能为 true
+     * @param current    是否是玩家当前形态
+     */
+    private record CardEntry(
+            ResourceLocation morphId,
+            @Nullable MorphDefinition definition,
+            EntityType<?> entityType,
+            @Nullable LivingEntity preview,
+            Component name,
+            boolean unlocked,
+            boolean collected,
+            boolean favorite,
+            boolean current
+    ) {
+    }
+
+    /** 实体类型到预览假实体的缓存，避免每帧重建。 */
+    private final Map<EntityType<?>, LivingEntity> previews = new HashMap<>();
+
+    /** 实体类型到形变 id 的索引，供图鉴页判断某生物是否有定义。 */
+    private final Map<EntityType<?>, ResourceLocation> morphIdByEntity = new HashMap<>();
+
+    /** 形变 id 到定义的本地缓存，随注册表刷新一并重建。 */
+    private final Map<ResourceLocation, MorphDefinition> definitions = new HashMap<>();
+
+    /** 当前页签与分类下待渲染的卡片条目。 */
+    private final List<CardEntry> entries = new ArrayList<>();
+
+    private MorphTab tab = MorphTab.MORPH;
+    private SideTab side = SideTab.ANIMAL;
+    private int scrollRow;
+
+    /** 是否正在按住拖动滚动条。 */
+    private boolean draggingScrollbar;
+
+    /** 界面状态签名，只有变化时才重建卡片列表。 */
+    private String stateSignature = "";
+
+    /** 主面板在屏幕上的左上角坐标。 */
+    private int panelLeft;
+    private int panelTop;
+
+    /** 页签与侧栏按钮，保存引用以便更新选中态与计数后缀。 */
+    private TexturedButton morphTabButton;
+    private TexturedButton bestiaryTabButton;
+    private TexturedButton animalButton;
+    private TexturedButton monsterButton;
+    private TexturedButton favoriteButton;
+
+    /**
+     * 创建形变与图鉴界面。
+     * <p>
+     * 标题取 transformation.gui.title 的本地化文本。
+     */
+    public MorphScreen() {
+        super(Component.translatable("transformation.gui.title"));
+    }
+
+    // 初始化与状态刷新
+
+    /**
+     * 初始化界面布局与控件。
+     * <p>
+     * 面板居中显示，依次创建顶部页签、关闭按钮与左侧分类按钮，
+     * 随后加载形变定义并按当前状态构建卡片列表。
+     */
+    @Override
+    protected void init() {
+        this.panelLeft = (this.width - GuiTextures.PANEL_W) / 2;
+        this.panelTop = (this.height - GuiTextures.PANEL_H) / 2;
+
+        this.morphTabButton = this.addRenderableWidget(new TexturedButton(
+                this.panelLeft + TAB_MORPH_X, this.panelTop + TAB_Y, GuiTextures.TAB_W, GuiTextures.TAB_H,
+                GuiTextures.TAB_NORMAL, GuiTextures.TAB_HOVER, GuiTextures.TAB_SELECTED, MorphTab.MORPH.label())
+                .onClick((button, mouseButton) -> this.switchTab(MorphTab.MORPH)));
+        this.bestiaryTabButton = this.addRenderableWidget(new TexturedButton(
+                this.panelLeft + TAB_BESTIARY_X, this.panelTop + TAB_Y, GuiTextures.TAB_W, GuiTextures.TAB_H,
+                GuiTextures.TAB_NORMAL, GuiTextures.TAB_HOVER, GuiTextures.TAB_SELECTED, MorphTab.BESTIARY.label())
+                .onClick((button, mouseButton) -> this.switchTab(MorphTab.BESTIARY)));
+        this.addRenderableWidget(new TexturedButton(
+                this.panelLeft + CLOSE_X, this.panelTop + CLOSE_Y, GuiTextures.CLOSE_SIZE, GuiTextures.CLOSE_SIZE,
+                GuiTextures.CLOSE_NORMAL, GuiTextures.CLOSE_HOVER, null, Component.empty())
+                .onClick((button, mouseButton) -> this.onClose()));
+
+        this.animalButton = this.addRenderableWidget(this.createSideButton(SideTab.ANIMAL, 0));
+        this.monsterButton = this.addRenderableWidget(this.createSideButton(SideTab.MONSTER, 1));
+        this.favoriteButton = this.addRenderableWidget(this.createSideButton(SideTab.FAVORITES, 2));
+
+        this.reloadDefinitions();
+        this.stateSignature = this.computeStateSignature();
+        this.rebuildEntries();
+    }
+
+    /**
+     * 创建一个左侧分类按钮。
+     *
+     * @param target 按钮对应的分类
+     * @param index  按钮序号，决定纵向位置
+     * @return 已绑定点击切换回调的按钮
+     */
+    private TexturedButton createSideButton(SideTab target, int index) {
+        return new TexturedButton(
+                this.panelLeft + SIDE_X, this.panelTop + SIDE_Y + index * SIDE_STEP, GuiTextures.SIDE_W, GuiTextures.SIDE_H,
+                GuiTextures.SIDE_NORMAL, GuiTextures.SIDE_HOVER, GuiTextures.SIDE_SELECTED, target.label())
+                .onClick((button, mouseButton) -> this.switchSide(target));
+    }
+
+    /**
+     * 每帧 tick，检查玩家数据是否发生变化。
+     */
+    @Override
+    public void tick() {
+        super.tick();
+        this.refreshIfChanged();
+    }
+
+    /**
+     * 状态签名变化时重建卡片列表。
+     * <p>
+     * 避免每帧重建预览实体与条目，只有页签、分类、定义数量或玩家数据变动时才刷新。
+     */
+    private void refreshIfChanged() {
+        String signature = this.computeStateSignature();
+        if (!signature.equals(this.stateSignature)) {
+            this.stateSignature = signature;
+            this.rebuildEntries();
+        }
+    }
+
+    /**
+     * 计算当前界面状态的签名。
+     * <p>
+     * 包含页签、分类、定义数量、击杀解锁配置、当前形态、已收录与收藏集合；
+     * 客户端尚未就绪时返回空串。
+     *
+     * @return 用于比较状态是否变化的字符串
+     */
+    private String computeStateSignature() {
+        if (this.minecraft == null || this.minecraft.player == null || this.minecraft.level == null) {
+            return "";
+        }
+        PlayerMorphData data = MorphApi.data(this.minecraft.player);
+        int definitionCount = MorphRegistry.registry(this.minecraft.level.registryAccess()).map(registry -> registry.size()).orElse(0);
+        return this.tab + "|" + this.side + "|" + definitionCount + "|" + MorphConfig.REQUIRE_KILL_TO_UNLOCK.get()
+                + "|" + data.currentMorph() + "|" + data.unlocked() + "|" + data.favorites();
+    }
+
+    /**
+     * 从数据包注册表重新加载形变定义与实体索引。
+     * <p>
+     * 客户端或世界未就绪时只清空缓存后返回。
+     */
+    private void reloadDefinitions() {
+        this.definitions.clear();
+        this.morphIdByEntity.clear();
+        this.previews.clear();
+        if (this.minecraft == null || this.minecraft.level == null) {
+            return;
+        }
+        RegistryAccess access = this.minecraft.level.registryAccess();
+        for (Map.Entry<ResourceLocation, MorphDefinition> entry : MorphRegistry.entries(access)) {
+            this.definitions.put(entry.getKey(), entry.getValue());
+            EntityType<?> type = entry.getValue().entityType();
+            if (type != null) {
+                this.morphIdByEntity.putIfAbsent(type, entry.getKey());
+            }
+        }
+    }
+
+    /**
+     * 取或创建用于卡片预览的假实体。
+     * <p>
+     * 龙与凋灵这类不适合放进卡片的直接跳过，结果按实体类型缓存。
+     *
+     * @param type 要预览的实体类型
+     * @return 可渲染的假实体，跳过或创建失败时返回 null
+     */
+    @Nullable
+    private LivingEntity previewFor(EntityType<?> type) {
+        if (this.previews.containsKey(type)) {
+            return this.previews.get(type);
+        }
+        LivingEntity preview = null;
+        if (type != EntityType.PLAYER && type != EntityType.ENDER_DRAGON && type != EntityType.WITHER && this.minecraft.level != null) {
+            preview = EntityDummyPool.get(type, this.minecraft.level);
+        }
+        this.previews.put(type, preview);
+        return preview;
+    }
+
+    /**
+     * 为当前页签与当前分类重建卡片条目。
+     * <p>
+     * 形变页只列已收录的形变，图鉴页遍历所有实体类型并标记是否有定义；
+     * 之后统计分类计数、修正滚动位置并更新按钮状态。
+     */
+    private void rebuildEntries() {
+        this.entries.clear();
+        if (this.minecraft == null || this.minecraft.player == null || this.minecraft.level == null) {
+            return;
+        }
+        Player player = this.minecraft.player;
+        RegistryAccess access = this.minecraft.level.registryAccess();
+        PlayerMorphData data = MorphApi.data(player);
+        boolean requireKill = MorphConfig.REQUIRE_KILL_TO_UNLOCK.get();
+
+        int unlockedAnimals = 0;
+        int unlockedMonsters = 0;
+        int favoriteCount = 0;
+
+        if (this.tab == MorphTab.MORPH) {
+            for (Map.Entry<ResourceLocation, MorphDefinition> entry : MorphRegistry.entries(access)) {
+                ResourceLocation id = entry.getKey();
+                MorphDefinition definition = entry.getValue();
+                EntityType<?> type = definition.entityType();
+                if (type == null) {
+                    continue;
+                }
+                if (requireKill && !data.isUnlocked(id)) {
+                    continue;
+                }
+                LivingEntity preview = this.previewFor(type);
+                MorphCategory category = MorphApi.categoryOf(definition, preview);
+                boolean favorite = data.isFavorite(id);
+                boolean current = data.currentMorph().map(id::equals).orElse(false);
+                if (category == MorphCategory.ANIMAL) {
+                    unlockedAnimals++;
+                } else {
+                    unlockedMonsters++;
+                }
+                if (favorite) {
+                    favoriteCount++;
+                }
+                if (this.side == SideTab.FAVORITES) {
+                    if (!favorite) {
+                        continue;
+                    }
+                } else if (!this.side.matches(category)) {
+                    continue;
+                }
+                this.entries.add(new CardEntry(id, definition, type, preview, definition.displayName(type), true, true, favorite, current));
+            }
+        } else {
+            for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+                if (type == EntityType.PLAYER || type == EntityType.ENDER_DRAGON || type == EntityType.WITHER) {
+                    continue;
+                }
+                if (type.getCategory() == MobCategory.MISC && !this.morphIdByEntity.containsKey(type)) {
+                    continue;
+                }
+                LivingEntity preview = this.previewFor(type);
+                if (preview == null) {
+                    continue;
+                }
+                ResourceLocation morphId = this.morphIdByEntity.get(type);
+                MorphDefinition definition = morphId == null ? null : this.definitions.get(morphId);
+                boolean collected = definition != null && (!requireKill || data.isUnlocked(morphId));
+                boolean unlocked = definition != null && (collected || player.isCreative());
+                MorphCategory category = definition != null ? MorphApi.categoryOf(definition, preview) : MorphApi.defaultCategory(preview);
+                if (category == MorphCategory.ANIMAL) {
+                    unlockedAnimals++;
+                } else {
+                    unlockedMonsters++;
+                }
+                boolean favorite = morphId != null && collected && data.isFavorite(morphId);
+                if (favorite) {
+                    favoriteCount++;
+                }
+                if (this.side != SideTab.FAVORITES && !this.side.matches(category)) {
+                    continue;
+                }
+                if (this.side == SideTab.FAVORITES && !favorite) {
+                    continue;
+                }
+                ResourceLocation cardId = morphId != null ? morphId : BuiltInRegistries.ENTITY_TYPE.getKey(type);
+                Component name = definition != null ? definition.displayName(type) : type.getDescription();
+                boolean current = morphId != null && unlocked && data.currentMorph().map(morphId::equals).orElse(false);
+                this.entries.add(new CardEntry(cardId, definition, type, preview, name, unlocked, collected, favorite, current));
+            }
+        }
+
+        this.scrollRow = Mth.clamp(this.scrollRow, 0, this.maxScrollRow());
+        if (this.maxScrollRow() <= 0) {
+            this.draggingScrollbar = false;
+        }
+        this.updateButtonStates(unlockedAnimals, unlockedMonsters, favoriteCount);
+    }
+
+    /**
+     * 根据重建后的条目更新按钮选中态与计数后缀。
+     * <p>
+     * 收藏按钮只在形变页显示；从图鉴页切回且仍停留在收藏时回退到生物分类。
+     *
+     * @param animalCount  已收录的生物数量
+     * @param monsterCount 已收录的怪物数量
+     * @param favoriteCount 收藏数量
+     */
+    private void updateButtonStates(int animalCount, int monsterCount, int favoriteCount) {
+        if (this.morphTabButton == null) {
+            return;
+        }
+        this.morphTabButton.setSelected(this.tab == MorphTab.MORPH);
+        this.bestiaryTabButton.setSelected(this.tab == MorphTab.BESTIARY);
+
+        this.animalButton.setSelected(this.side == SideTab.ANIMAL).setSuffix(String.valueOf(animalCount));
+        this.monsterButton.setSelected(this.side == SideTab.MONSTER).setSuffix(String.valueOf(monsterCount));
+        this.favoriteButton.setSelected(this.side == SideTab.FAVORITES).setSuffix(String.valueOf(favoriteCount));
+        this.favoriteButton.visible = this.tab == MorphTab.MORPH;
+        if (!this.favoriteButton.visible && this.side == SideTab.FAVORITES) {
+            this.side = SideTab.ANIMAL;
+            this.animalButton.setSelected(true);
+            this.favoriteButton.setSelected(false);
+        }
+    }
+
+    /**
+     * 切换顶部页签。
+     * <p>
+     * 切到图鉴页时若停留在收藏分类则回退到生物，并重置滚动位置。
+     *
+     * @param newTab 目标页签
+     */
+    private void switchTab(MorphTab newTab) {
+        if (this.tab == newTab) {
+            return;
+        }
+        this.tab = newTab;
+        if (newTab == MorphTab.BESTIARY && this.side == SideTab.FAVORITES) {
+            this.side = SideTab.ANIMAL;
+        }
+        this.scrollRow = 0;
+        this.stateSignature = this.computeStateSignature();
+        this.rebuildEntries();
+    }
+
+    /**
+     * 切换左侧分类。
+     * <p>
+     * 收藏分类只在形变页可用，切换后重置滚动位置并重建条目。
+     *
+     * @param newSide 目标分类
+     */
+    private void switchSide(SideTab newSide) {
+        if (this.side == newSide || (newSide == SideTab.FAVORITES && this.tab != MorphTab.MORPH)) {
+            return;
+        }
+        this.side = newSide;
+        this.scrollRow = 0;
+        this.stateSignature = this.computeStateSignature();
+        this.rebuildEntries();
+    }
+
+    /**
+     * 计算卡片列表占用的总行数。
+     *
+     * @return 向上取整后的行数
+     */
+    private int totalRows() {
+        return (this.entries.size() + COLS - 1) / COLS;
+    }
+
+    /**
+     * 计算最大可滚动行数。
+     *
+     * @return 总行数超过可见行数时它们的差值，否则为 0
+     */
+    private int maxScrollRow() {
+        return Math.max(0, this.totalRows() - VISIBLE_ROWS);
+    }
+
+    /**
+     * 计算相邻两行卡片之间的步进距离。
+     *
+     * @return 卡片高度加卡片间距
+     */
+    private int cardRowStep() {
+        return GuiTextures.CARD_H + GuiTextures.CARD_GAP;
+    }
+
+    // 渲染
+
+    /**
+     * 渲染整个界面。
+     * <p>
+     * 依次绘制背景、面板底板、卡片网格、滚动条、空列表提示与控件，
+     * 最后为鼠标悬停的卡片渲染提示框。
+     *
+     * @param graphics    绘图上下文
+     * @param mouseX      鼠标横坐标
+     * @param mouseY      鼠标纵坐标
+     * @param partialTick 帧间时间比例
+     */
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        this.refreshIfChanged();
+
+        this.renderBackground(graphics, mouseX, mouseY, partialTick);
+
+        // 主面板底板
+        graphics.blit(GuiTextures.PANEL, this.panelLeft, this.panelTop, 0.0F, 0.0F,
+                GuiTextures.PANEL_W, GuiTextures.PANEL_H, GuiTextures.PANEL_W, GuiTextures.PANEL_H);
+
+        // 卡片网格与滚动条
+        int hoveredIndex = this.renderCards(graphics, mouseX, mouseY, partialTick);
+        this.renderScrollbar(graphics);
+
+        // 空列表提示
+        if (this.entries.isEmpty()) {
+            Component empty = this.emptyText();
+            int centerX = this.panelLeft + GRID_X + (COLS * (GuiTextures.CARD_W + GuiTextures.CARD_GAP) - GuiTextures.CARD_GAP) / 2;
+            int centerY = this.panelTop + GRID_Y + GRID_H / 2;
+            graphics.drawCenteredString(this.font, empty, centerX, centerY - 4, 0xFF6E7C96);
+        }
+
+        // 顶部页签、侧栏按钮与关闭按钮
+        for (Renderable renderable : this.renderables) {
+            renderable.render(graphics, mouseX, mouseY, partialTick);
+        }
+
+        if (hoveredIndex >= 0) {
+            List<Component> tooltip = this.buildTooltip(this.entries.get(hoveredIndex));
+            graphics.renderComponentTooltip(this.font, tooltip, mouseX, mouseY);
+        }
+    }
+
+    /**
+     * 根据当前页签与分类返回空列表提示文本。
+     *
+     * @return 对应的本地化提示组件
+     */
+    private Component emptyText() {
+        if (this.tab == MorphTab.MORPH) {
+            if (this.side == SideTab.FAVORITES) {
+                return Component.translatable("transformation.gui.empty_favorites");
+            }
+            return Component.translatable("transformation.gui.empty_morph");
+        }
+        return Component.translatable("transformation.gui.empty_bestiary");
+    }
+
+    /**
+     * 渲染当前可见的卡片。
+     *
+     * @param graphics    绘图上下文
+     * @param mouseX      鼠标横坐标
+     * @param mouseY      鼠标纵坐标
+     * @param partialTick 帧间时间比例
+     * @return 鼠标悬停的条目下标，没有悬停卡片时为 -1
+     */
+    private int renderCards(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        int gridLeft = this.panelLeft + GRID_X;
+        int gridTop = this.panelTop + GRID_Y;
+        int step = this.cardRowStep();
+        int hoveredIndex = -1;
+
+        for (int i = 0; i < this.entries.size(); i++) {
+            int row = i / COLS;
+            if (row < this.scrollRow || row >= this.scrollRow + VISIBLE_ROWS) {
+                continue;
+            }
+            int col = i % COLS;
+            int x = gridLeft + col * (GuiTextures.CARD_W + GuiTextures.CARD_GAP);
+            int y = gridTop + (row - this.scrollRow) * step;
+            boolean hovered = mouseX >= x && mouseX < x + GuiTextures.CARD_W
+                    && mouseY >= y && mouseY < y + GuiTextures.CARD_H;
+            this.drawCard(graphics, this.entries.get(i), x, y, hovered, mouseX, mouseY);
+            if (hovered) {
+                hoveredIndex = i;
+            }
+        }
+        return hoveredIndex;
+    }
+
+    /**
+     * 绘制单张卡片。
+     * <p>
+     * 按锁定、当前形态、悬停等状态选择底图，再绘制模型预览、名字、血量，
+     * 未解锁时盖遮罩并只显示问号，已收藏时在右上角画星标。
+     *
+     * @param graphics 绘图上下文
+     * @param entry    卡片数据
+     * @param x        卡片左上角横坐标
+     * @param y        卡片左上角纵坐标
+     * @param hovered  鼠标是否悬停在该卡片上
+     * @param mouseX   鼠标横坐标，用于预览朝向
+     * @param mouseY   鼠标纵坐标，用于预览朝向
+     */
+    private void drawCard(GuiGraphics graphics, CardEntry entry, int x, int y, boolean hovered, int mouseX, int mouseY) {
+        boolean unlocked = entry.unlocked();
+
+        // 卡片底图，按状态选贴图
+        ResourceLocation cardTexture;
+        if (!unlocked) {
+            cardTexture = GuiTextures.CARD_LOCKED;
+        } else if (entry.current()) {
+            cardTexture = GuiTextures.CARD_SELECTED;
+        } else if (hovered) {
+            cardTexture = GuiTextures.CARD_HOVER;
+        } else {
+            cardTexture = GuiTextures.CARD_NORMAL;
+        }
+        graphics.blit(cardTexture, x, y, 0.0F, 0.0F, GuiTextures.CARD_W, GuiTextures.CARD_H,
+                GuiTextures.CARD_W, GuiTextures.CARD_H);
+
+        // 生物模型预览，朝向跟随鼠标视角转动
+        if (entry.preview() != null) {
+            EntityPreviewRenderer.renderInBox(graphics, entry.preview(),
+                    x + 2, y + CARD_PREVIEW_TOP, x + GuiTextures.CARD_W - 2, y + CARD_PREVIEW_BOTTOM, mouseX, mouseY);
+        }
+
+        if (!unlocked) {
+            // 未收录时盖一层半透明遮罩，只露出剪影
+            graphics.blit(GuiTextures.CARD_LOCKED_OVERLAY, x, y, 0.0F, 0.0F, GuiTextures.CARD_W, GuiTextures.CARD_H,
+                    GuiTextures.CARD_W, GuiTextures.CARD_H);
+            graphics.drawCenteredString(this.font, "???", x + GuiTextures.CARD_W / 2, y + CARD_NAME_Y, 0xFF5E6B82);
+            return;
+        }
+
+        // 名字太宽时等比缩小，保证一行放得下
+        String nameText = entry.name().getString();
+        int nameColor = 0xFFE6ECF5;
+        if (entry.name().getStyle().getColor() != null) {
+            nameColor = 0xFF000000 | entry.name().getStyle().getColor().getValue();
+        }
+        int textWidth = this.font.width(nameText);
+        float nameScale = Math.min(1.0F, 34.0F / Math.max(textWidth, 1));
+        PoseStack poseStack = graphics.pose();
+        poseStack.pushPose();
+        poseStack.translate(x + GuiTextures.CARD_W / 2.0D, y + CARD_NAME_Y, 0.0D);
+        poseStack.scale(nameScale, nameScale, 1.0F);
+        graphics.drawCenteredString(this.font, nameText, 0, 0, nameColor);
+        poseStack.popPose();
+
+        // 血量，心形贴图加数值
+        if (entry.preview() != null) {
+            String healthText = String.valueOf(Math.max(1, Mth.ceil(entry.preview().getMaxHealth())));
+            int healthWidth = this.font.width(healthText);
+            int totalWidth = GuiTextures.ICON_HEART_SIZE + 1 + healthWidth;
+            int startX = x + (GuiTextures.CARD_W - totalWidth) / 2;
+            graphics.blit(GuiTextures.ICON_HEART, startX, y + CARD_HEART_Y, 0.0F, 0.0F,
+                    GuiTextures.ICON_HEART_SIZE, GuiTextures.ICON_HEART_SIZE,
+                    GuiTextures.ICON_HEART_SIZE, GuiTextures.ICON_HEART_SIZE);
+            graphics.drawString(this.font, healthText, startX + GuiTextures.ICON_HEART_SIZE + 1, y + CARD_HEART_Y + 1,
+                    0xFFF2C7C7, false);
+        }
+
+        // 收藏星标，画在右上角
+        if (entry.favorite()) {
+            graphics.blit(GuiTextures.ICON_STAR, x + GuiTextures.CARD_W - GuiTextures.ICON_STAR_SIZE - 2, y + 2,
+                    0.0F, 0.0F, GuiTextures.ICON_STAR_SIZE, GuiTextures.ICON_STAR_SIZE,
+                    GuiTextures.ICON_STAR_SIZE, GuiTextures.ICON_STAR_SIZE);
+        }
+    }
+
+    /**
+     * 绘制滚动条轨道与滑块。
+     * <p>
+     * 没有可滚动内容时直接返回。
+     *
+     * @param graphics 绘图上下文
+     */
+    private void renderScrollbar(GuiGraphics graphics) {
+        int maxRow = this.maxScrollRow();
+        if (maxRow <= 0) {
+            return;
+        }
+        int trackX = this.scrollTrackX();
+        int trackY = this.scrollTrackY();
+        int trackH = GuiTextures.SCROLL_TRACK_H;
+        graphics.blit(GuiTextures.SCROLL_TRACK, trackX, trackY, 0.0F, 0.0F,
+                GuiTextures.SCROLL_TRACK_W, trackH, GuiTextures.SCROLL_TRACK_W, trackH);
+
+        this.drawThumb(graphics, trackX, this.scrollThumbY(), this.scrollThumbHeight());
+    }
+
+    /**
+     * 获取滚动条轨道的屏幕横坐标。
+     *
+     * @return 轨道横坐标
+     */
+    private int scrollTrackX() {
+        return this.panelLeft + SCROLL_X;
+    }
+
+    /**
+     * 获取滚动条轨道的屏幕纵坐标。
+     *
+     * @return 轨道纵坐标
+     */
+    private int scrollTrackY() {
+        return this.panelTop + SCROLL_Y;
+    }
+
+    /**
+     * 计算滑块高度。
+     * <p>
+     * 按可见行数占总行数的比例计算，下限为一整块滑块贴图的高度。
+     *
+     * @return 滑块高度，单位像素
+     */
+    private int scrollThumbHeight() {
+        int trackH = GuiTextures.SCROLL_TRACK_H;
+        return Math.max(GuiTextures.SCROLL_THUMB_H, trackH * VISIBLE_ROWS / Math.max(1, this.totalRows()));
+    }
+
+    /**
+     * 计算滑块的屏幕纵坐标。
+     *
+     * @return 滑块顶部纵坐标
+     */
+    private int scrollThumbY() {
+        int trackH = GuiTextures.SCROLL_TRACK_H;
+        int thumbH = this.scrollThumbHeight();
+        return this.scrollTrackY() + (trackH - thumbH) * this.scrollRow / Math.max(1, this.maxScrollRow());
+    }
+
+    /**
+     * 判断鼠标是否落在滚动条上。
+     * <p>
+     * 轨道只有 4 像素宽，命中区左右各放宽 4 像素方便按住拖动。
+     *
+     * @param mouseX 鼠标横坐标
+     * @param mouseY 鼠标纵坐标
+     * @return 落在命中区内且存在可滚动内容时返回 true
+     */
+    private boolean isOverScrollbar(double mouseX, double mouseY) {
+        if (this.maxScrollRow() <= 0) {
+            return false;
+        }
+        int x = this.scrollTrackX();
+        int y = this.scrollTrackY();
+        return mouseX >= x - 4 && mouseX <= x + GuiTextures.SCROLL_TRACK_W + 4
+                && mouseY >= y && mouseY <= y + GuiTextures.SCROLL_TRACK_H;
+    }
+
+    /**
+     * 拖动滚动条，让滑块中心跟随鼠标纵坐标并换算成对应的行。
+     *
+     * @param mouseY 鼠标纵坐标
+     */
+    private void scrollToMouse(double mouseY) {
+        int maxRow = this.maxScrollRow();
+        int trackH = GuiTextures.SCROLL_TRACK_H;
+        int thumbH = this.scrollThumbHeight();
+        int travel = trackH - thumbH;
+        if (maxRow <= 0 || travel <= 0) {
+            this.scrollRow = 0;
+            return;
+        }
+        double thumbTop = mouseY - this.scrollTrackY() - thumbH / 2.0D;
+        double ratio = Mth.clamp(thumbTop / travel, 0.0D, 1.0D);
+        this.scrollRow = (int) Math.round(ratio * maxRow);
+    }
+
+    /**
+     * 鼠标拖动时处理滚动条拖拽。
+     *
+     * @param mouseX 鼠标横坐标
+     * @param mouseY 鼠标纵坐标
+     * @param button 鼠标按键，0 为左键
+     * @param dragX  横向拖动距离
+     * @param dragY  纵向拖动距离
+     * @return 已处理拖动返回 true，否则交给父类处理
+     */
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.draggingScrollbar && button == 0) {
+            this.scrollToMouse(mouseY);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    /**
+     * 鼠标松开时结束滚动条拖拽。
+     *
+     * @param mouseX 鼠标横坐标
+     * @param mouseY 鼠标纵坐标
+     * @param button 鼠标按键，0 为左键
+     * @return 已处理松开事件返回 true，否则交给父类处理
+     */
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (this.draggingScrollbar && button == 0) {
+            this.draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    /**
+     * 画滚动条滑块。
+     * <p>
+     * 贴图原生尺寸为 4x24，滑块更长时把中段纵向拉伸，上下各 6 像素圆角保持原样。
+     * 若直接按目标高度整段采样会超出贴图高度导致纵向重复平铺，看起来像好几个滑块叠在一起。
+     *
+     * @param graphics 绘图上下文
+     * @param x        滑块左上角横坐标
+     * @param y        滑块左上角纵坐标
+     * @param height   滑块目标高度
+     */
+    private void drawThumb(GuiGraphics graphics, int x, int y, int height) {
+        int texW = GuiTextures.SCROLL_TRACK_W;
+        int texH = GuiTextures.SCROLL_THUMB_H;
+        int cap = Math.min(6, height / 2);
+        int bottomCap = Math.min(cap, height - cap);
+        int middle = height - cap - bottomCap;
+
+        graphics.blit(GuiTextures.SCROLL_THUMB, x, y, texW, cap, 0.0F, 0.0F, texW, cap, texW, texH);
+        int uvMidHeight = texH - cap - bottomCap;
+        if (middle > 0 && uvMidHeight > 0) {
+            graphics.blit(GuiTextures.SCROLL_THUMB, x, y + cap, texW, middle, 0.0F, cap, texW, uvMidHeight, texW, texH);
+        }
+        graphics.blit(GuiTextures.SCROLL_THUMB, x, y + cap + middle, texW, bottomCap, 0.0F, texH - bottomCap, texW, bottomCap, texW, texH);
+    }
+
+    // 提示框
+
+    /**
+     * 构造卡片悬停提示框的文本行。
+     * <p>
+     * 依次显示名字、血量、解锁状态、代价和操作提示；
+     * 无定义或未解锁时提前返回，代价按玩家是否付得起用不同颜色显示。
+     *
+     * @param entry 悬停的卡片条目
+     * @return 提示框的文本行列表
+     */
+    private List<Component> buildTooltip(CardEntry entry) {
+        List<Component> lines = new ArrayList<>();
+        Component nameLine = entry.name().copy();
+        if (nameLine.getStyle().getColor() == null) {
+            nameLine = nameLine.copy().withStyle(ChatFormatting.WHITE);
+        }
+        lines.add(nameLine.copy().withStyle(ChatFormatting.BOLD));
+
+        if (entry.preview() != null) {
+            lines.add(Component.translatable("transformation.tooltip.health",
+                    Math.max(1, Mth.ceil(entry.preview().getMaxHealth()))).withStyle(ChatFormatting.GRAY));
+        }
+
+        MorphDefinition definition = entry.definition();
+        if (definition == null) {
+            lines.add(Component.translatable("transformation.tooltip.no_definition").withStyle(ChatFormatting.DARK_GRAY));
+            return lines;
+        }
+        if (!entry.unlocked()) {
+            lines.add(Component.translatable("transformation.tooltip.locked").withStyle(ChatFormatting.DARK_GRAY));
+            return lines;
+        }
+
+        if (entry.current()) {
+            lines.add(Component.translatable("transformation.tooltip.current").withStyle(ChatFormatting.GOLD));
+        } else if (entry.collected()) {
+            lines.add(Component.translatable("transformation.tooltip.unlocked").withStyle(ChatFormatting.GREEN));
+        } else {
+            lines.add(Component.translatable("transformation.tooltip.creative_direct").withStyle(ChatFormatting.AQUA));
+        }
+
+        List<MorphCost> costs = definition.costs();
+        Player viewer = this.minecraft.player;
+        if (costs.isEmpty() || viewer == null || !MorphApi.costsApplyTo(viewer)) {
+            lines.add(Component.translatable("transformation.tooltip.free").withStyle(ChatFormatting.GRAY));
+        } else {
+            lines.add(Component.translatable("transformation.tooltip.cost_header").withStyle(ChatFormatting.GRAY));
+            for (MorphCost cost : costs) {
+                boolean affordable = cost.canAfford(viewer);
+                lines.add(Component.literal(" ").append(cost.describe())
+                        .withStyle(affordable ? ChatFormatting.WHITE : ChatFormatting.RED));
+            }
+        }
+
+        if (entry.current()) {
+            lines.add(Component.translatable("transformation.tooltip.hint_cancel").withStyle(ChatFormatting.DARK_GRAY));
+        } else {
+            lines.add(Component.translatable("transformation.tooltip.hint_morph").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        if (entry.collected()) {
+            // 只有已收录的形变才能收藏或取消收藏
+            lines.add(Component.translatable(entry.favorite()
+                    ? "transformation.tooltip.hint_unfavorite"
+                    : "transformation.tooltip.hint_favorite").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        return lines;
+    }
+
+    // 输入处理
+
+    /**
+     * 根据鼠标坐标找到对应的卡片条目。
+     *
+     * @param mouseX 鼠标横坐标
+     * @param mouseY 鼠标纵坐标
+     * @return 命中的卡片条目，落在网格外或卡片间隙里时返回 null
+     */
+    @Nullable
+    private CardEntry cardAt(double mouseX, double mouseY) {
+        int gridLeft = this.panelLeft + GRID_X;
+        int gridTop = this.panelTop + GRID_Y;
+        if (mouseX < gridLeft || mouseX >= gridLeft + COLS * (GuiTextures.CARD_W + GuiTextures.CARD_GAP) - GuiTextures.CARD_GAP) {
+            return null;
+        }
+        if (mouseY < gridTop || mouseY >= gridTop + GRID_H) {
+            return null;
+        }
+        int col = (int) ((mouseX - gridLeft) / (GuiTextures.CARD_W + GuiTextures.CARD_GAP));
+        int relRow = (int) ((mouseY - gridTop) / this.cardRowStep());
+        int localX = (int) ((mouseX - gridLeft) - col * (GuiTextures.CARD_W + GuiTextures.CARD_GAP));
+        int localY = (int) ((mouseY - gridTop) - relRow * this.cardRowStep());
+        if (localX >= GuiTextures.CARD_W || localY >= GuiTextures.CARD_H) {
+            return null;
+        }
+        int index = (this.scrollRow + relRow) * COLS + col;
+        return index >= 0 && index < this.entries.size() ? this.entries.get(index) : null;
+    }
+
+    /**
+     * 处理鼠标点击。
+     * <p>
+     * 左键按住滚动条先开始拖拽，否则左键对卡片发送形变请求、右键发送收藏请求，
+     * 两者都只对已解锁且有定义的形变生效，右键还要求已收录。
+     *
+     * @param mouseX 鼠标横坐标
+     * @param mouseY 鼠标纵坐标
+     * @param button 鼠标按键，0 左键、1 右键
+     * @return 事件已处理返回 true，否则返回 false 或交给父类
+     */
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        // 左键点击或按住滚动条，开始拖拽并立刻跳到鼠标位置
+        if (button == 0 && this.isOverScrollbar(mouseX, mouseY)) {
+            this.draggingScrollbar = true;
+            this.scrollToMouse(mouseY);
+            return true;
+        }
+        CardEntry entry = this.cardAt(mouseX, mouseY);
+        if (entry == null || !entry.unlocked() || entry.definition() == null) {
+            return false;
+        }
+        if (button == 0) {
+            // 左键切换成该形变，当前形态则取消形变
+            PacketDistributor.sendToServer(new C2STransformPayload(entry.morphId()));
+            this.playClickSound(1.0F);
+            return true;
+        }
+        if (button == 1) {
+            // 右键收藏或取消收藏，只对已收录的形变开放，创造模式下未收录的图鉴生物不能收藏
+            if (!entry.collected()) {
+                return false;
+            }
+            PacketDistributor.sendToServer(new C2SFavoritePayload(entry.morphId()));
+            this.playClickSound(1.2F);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 播放界面按钮点击音效。
+     *
+     * @param pitch 音效音调
+     */
+    private void playClickSound(float pitch) {
+        if (this.minecraft != null) {
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch));
+        }
+    }
+
+    /**
+     * 处理鼠标滚轮，按行滚动卡片列表。
+     *
+     * @param mouseX  鼠标横坐标
+     * @param mouseY  鼠标纵坐标
+     * @param scrollX 横向滚动量，未使用
+     * @param scrollY 纵向滚动量，正负决定滚动方向
+     * @return 滚动位置发生变化返回 true，否则返回 false
+     */
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY == 0.0D) {
+            return false;
+        }
+        int next = Mth.clamp(this.scrollRow - (int) Math.signum(scrollY), 0, this.maxScrollRow());
+        if (next != this.scrollRow) {
+            this.scrollRow = next;
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 处理键盘按键，按打开界面的快捷键关闭界面。
+     *
+     * @param keyCode   按键码
+     * @param scanCode  扫描码
+     * @param modifiers 修饰键状态
+     * @return 已处理按键返回 true，否则交给父类处理
+     */
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (MorphKeys.OPEN_GUI.matches(keyCode, scanCode)) {
+            this.onClose();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    /**
+     * 判断该界面是否为暂停界面。
+     *
+     * @return 恒为 false，打开界面时游戏继续运行
+     */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

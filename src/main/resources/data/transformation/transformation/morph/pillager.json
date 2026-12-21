@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:pillager",
+  "category": "monster",
+  "xp_levels": 2,
+  "items": [
+    {
+      "item": "minecraft:arrow",
+      "count": 4
+    }
+  ]
+}

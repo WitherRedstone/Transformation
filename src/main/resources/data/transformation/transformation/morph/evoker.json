@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:evoker",
+  "category": "monster",
+  "xp_levels": 5,
+  "items": [
+    {
+      "item": "minecraft:emerald",
+      "count": 1
+    }
+  ]
+}

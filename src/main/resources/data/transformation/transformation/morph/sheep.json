@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:sheep",
+  "category": "animal",
+  "xp_levels": 1,
+  "items": [
+    {
+      "item": "minecraft:white_wool",
+      "count": 2
+    }
+  ]
+}

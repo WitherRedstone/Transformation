@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:zombified_piglin",
+  "category": "monster",
+  "xp_levels": 2,
+  "items": [
+    {
+      "item": "minecraft:gold_nugget",
+      "count": 4
+    }
+  ]
+}

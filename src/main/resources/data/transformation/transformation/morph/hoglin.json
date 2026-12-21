@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:hoglin",
+  "category": "monster",
+  "xp_levels": 2,
+  "items": [
+    {
+      "item": "minecraft:porkchop",
+      "count": 2
+    }
+  ]
+}

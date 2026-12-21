@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:shulker",
+  "category": "monster",
+  "xp_levels": 4,
+  "items": [
+    {
+      "item": "minecraft:shulker_shell",
+      "count": 1
+    }
+  ]
+}

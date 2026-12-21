@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:piglin_brute",
+  "category": "monster",
+  "xp_levels": 4,
+  "items": [
+    {
+      "item": "minecraft:gold_ingot",
+      "count": 2
+    }
+  ]
+}

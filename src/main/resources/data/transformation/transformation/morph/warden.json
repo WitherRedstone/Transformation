@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:warden",
+  "category": "monster",
+  "xp_levels": 8,
+  "items": [
+    {
+      "item": "minecraft:sculk_catalyst",
+      "count": 1
+    }
+  ]
+}
