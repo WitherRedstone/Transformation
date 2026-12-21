@@ -1,4 +1,4 @@
-# Transformation（形变）— Minecraft 1.21.1 / NeoForge
+# Transformation（化形）— Minecraft 1.21.1 / NeoForge
 
 击杀生物收录其形变，按 `O` 打开「形变 / 图鉴」界面，消耗配置好的代价切换形态。
 所有形变由 JSON 数据包定义；代码按 API / 数据 / 网络 / 客户端分层，便于二次开发与附加包扩展。

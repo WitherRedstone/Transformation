@@ -23,7 +23,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /**
- * 形变模组对外 API 门面。
+ * 化形模组对外 API 门面。
  * <p>
  * 统一对外提供形变定义的查询、玩家形变进度的读取、收录解锁、收藏切换、
  * 形变与取消形变、代价判定以及属性刷新。
