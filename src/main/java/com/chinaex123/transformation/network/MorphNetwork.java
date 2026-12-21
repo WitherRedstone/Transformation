@@ -25,7 +25,22 @@ public final class MorphNetwork {
         PayloadRegistrar registrar = event.registrar("1");
         registrar.playToServer(C2STransformPayload.TYPE, C2STransformPayload.STREAM_CODEC, MorphNetwork::handleTransform);
         registrar.playToServer(C2SFavoritePayload.TYPE, C2SFavoritePayload.STREAM_CODEC, MorphNetwork::handleFavorite);
+        registrar.playToServer(C2SAbilityPayload.TYPE, C2SAbilityPayload.STREAM_CODEC, MorphNetwork::handleAbility);
         registrar.playToClient(S2CSoulAbsorbPayload.TYPE, S2CSoulAbsorbPayload.STREAM_CODEC, MorphNetwork::handleSoulAbsorb);
+    }
+
+    /**
+     * 服务端处理技能释放请求包。
+     *
+     * @param payload 技能释放请求包
+     * @param context 网络包上下文，提供接收方玩家
+     */
+    private static void handleAbility(C2SAbilityPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player) {
+                MorphApi.useAbility(player);
+            }
+        });
     }
 
     /**

@@ -28,6 +28,15 @@ public final class PlayerMorphData {
     @Nullable
     private ResourceLocation currentMorph;
 
+    /** 技能下一次可用时间，单位为游戏刻；仅服务端运行期使用，不存档也不同步。 */
+    private long abilityReadyAt;
+
+    /** 形变敌意结束时间，单位为游戏刻；玩家攻击生物后同类生物会重新主动攻击，不存档也不同步。 */
+    private long hostilityUntil;
+
+    /** 形变环境音累积触发值，仅服务端运行期使用。 */
+    private int ambientSoundChance;
+
     public PlayerMorphData() {
     }
 
@@ -124,6 +133,60 @@ public final class PlayerMorphData {
      */
     public void setCurrentMorph(@Nullable ResourceLocation morphId) {
         this.currentMorph = morphId;
+    }
+
+    /**
+     * 获取技能下一次可用的游戏刻。
+     *
+     * @return 技能可用时间，单位为游戏刻
+     */
+    public long abilityReadyAt() {
+        return this.abilityReadyAt;
+    }
+
+    /**
+     * 设置技能下一次可用的游戏刻。
+     *
+     * @param gameTime 技能可用时间，单位为游戏刻
+     */
+    public void setAbilityReadyAt(long gameTime) {
+        this.abilityReadyAt = gameTime;
+    }
+
+    /**
+     * 获取形变敌意结束的游戏刻。
+     *
+     * @return 敌意结束时间，单位为游戏刻
+     */
+    public long hostilityUntil() {
+        return this.hostilityUntil;
+    }
+
+    /**
+     * 设置形变敌意结束的游戏刻。
+     *
+     * @param gameTime 敌意结束时间，单位为游戏刻
+     */
+    public void setHostilityUntil(long gameTime) {
+        this.hostilityUntil = gameTime;
+    }
+
+    /**
+     * 获取环境音累积触发值。
+     *
+     * @return 当前累积值
+     */
+    public int ambientSoundChance() {
+        return this.ambientSoundChance;
+    }
+
+    /**
+     * 设置环境音累积触发值。
+     *
+     * @param chance 新的累积值
+     */
+    public void setAmbientSoundChance(int chance) {
+        this.ambientSoundChance = chance;
     }
 
     /** 用于存档与数据包读写的编解码器，三个字段均有缺省值。 */

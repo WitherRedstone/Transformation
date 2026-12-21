@@ -1,9 +1,11 @@
 package com.chinaex123.transformation.api;
 
 import com.chinaex123.transformation.Transformation;
+import com.chinaex123.transformation.api.ability.MorphAbilities;
+import com.chinaex123.transformation.api.ability.MorphAbility;
 import com.chinaex123.transformation.config.MorphConfig;
-import com.chinaex123.transformation.init.MorphAttachments;
 import com.chinaex123.transformation.data.PlayerMorphData;
+import com.chinaex123.transformation.init.MorphAttachments;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
@@ -18,10 +20,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * 形变模组对外 API 门面。
@@ -32,7 +31,36 @@ import java.util.Optional;
  */
 public final class MorphApi {
 
+    /** 攻击生物后同类生物重新主动攻击的持续时间，单位为游戏刻。 */
+    private static final long HOSTILITY_DURATION = 300L;
+
     private MorphApi() {
+    }
+
+    /**
+     * 标记玩家进入形变敌意状态。
+     * <p>
+     * 玩家主动攻击生物后调用，持续 15 秒；期间同类生物不再无视该玩家。
+     *
+     * @param player 玩家实例
+     */
+    public static void markHostility(Player player) {
+        Level level = player.level();
+        if (level == null) {
+            return;
+        }
+        data(player).setHostilityUntil(level.getGameTime() + HOSTILITY_DURATION);
+    }
+
+    /**
+     * 判断玩家是否仍处于形变敌意状态。
+     *
+     * @param player 玩家实例
+     * @return 敌意未结束返回 true
+     */
+    public static boolean isHostile(Player player) {
+        Level level = player.level();
+        return level != null && data(player).hostilityUntil() > level.getGameTime();
     }
 
     /**
@@ -337,10 +365,12 @@ public final class MorphApi {
             cost.consume(player);
         }
         data.setCurrentMorph(morphId);
+        data.setAmbientSoundChance(0);
         sync(player);
-        MorphAttributes.apply(player, definition.attributes());
+        MorphAttributes.applyForMorph(player, definition.entityType(), definition.attributes());
+        player.refreshDimensions();
         player.displayClientMessage(Component.translatable("transformation.message.transformed",
-                definition.displayName(definition.entityType())).withStyle(ChatFormatting.GOLD), true);
+                definition.displayName(Objects.requireNonNull(definition.entityType()))).withStyle(ChatFormatting.GOLD), true);
         return true;
     }
 
@@ -358,8 +388,10 @@ public final class MorphApi {
             return false;
         }
         data.setCurrentMorph(null);
+        data.setAmbientSoundChance(0);
         sync(player);
         MorphAttributes.remove(player);
+        player.refreshDimensions();
         player.displayClientMessage(Component.translatable("transformation.message.reset").withStyle(ChatFormatting.GRAY), true);
         return true;
     }
@@ -382,12 +414,51 @@ public final class MorphApi {
                 data.setCurrentMorph(null);
                 sync(player);
                 MorphAttributes.remove(player);
+                player.refreshDimensions();
                 return;
             }
-            MorphAttributes.apply(player, definition.attributes());
+            MorphAttributes.applyForMorph(player, definition.entityType(), definition.attributes());
+            player.refreshDimensions();
         } else {
             MorphAttributes.remove(player);
+            player.refreshDimensions();
         }
+    }
+
+    /**
+     * 释放当前形变生物的技能。
+     * <p>
+     * 玩家未形变或当前形态没有登记技能时不做任何事；
+     * 技能冷却中给出剩余秒数提示；释放成功后按技能的冷却时长进入冷却。
+     *
+     * @param player 服务端玩家
+     * @return 技能成功释放返回 true，否则返回 false
+     */
+    public static boolean useAbility(ServerPlayer player) {
+        MorphDefinition definition = currentDefinition(player).orElse(null);
+        if (definition == null || definition.entityType() == null) {
+            return false;
+        }
+        MorphAbility ability = MorphAbilities.resolve(definition);
+        if (ability == null) {
+            player.displayClientMessage(Component.translatable("transformation.ability.none")
+                    .withStyle(ChatFormatting.RED), true);
+            return false;
+        }
+        PlayerMorphData data = data(player);
+        long now = player.level().getGameTime();
+        if (data.abilityReadyAt() > now) {
+            long remainTicks = data.abilityReadyAt() - now;
+            long seconds = (remainTicks + 19L) / 20L;
+            player.displayClientMessage(Component.translatable("transformation.ability.cooldown", seconds)
+                    .withStyle(ChatFormatting.GRAY), true);
+            return false;
+        }
+        if (!ability.use(player)) {
+            return false;
+        }
+        data.setAbilityReadyAt(now + ability.cooldownTicks());
+        return true;
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.chinaex123.transformation.api;
 
+import com.chinaex123.transformation.api.ability.AbilitySpec;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -17,7 +18,7 @@ import java.util.*;
  * entity 为必填的生物类型。可选字段包括：name 显示名字，不写则读取实体本地化名；
  * name_color 名字颜色，格式为 #RRGGBB；category 分类，可选 animal 或 monster，不写则自动归类；
  * xp_levels 消耗的经验等级；xp_points 消耗的经验值；items 消耗的物品列表，每项含 item 与 count；
- * attributes 形变后玩家的属性目标值。
+ * attributes 形变后玩家的属性目标值；ability 技能配置，可写技能 id 字符串或含 type/cooldown_ticks/params 的对象。
  *
  * @param entity     生物类型的资源 id，必填
  * @param name       自定义显示名字，为空时取实体本地化名
@@ -27,6 +28,7 @@ import java.util.*;
  * @param xpPoints   消耗的经验值点数，0 表示不消耗
  * @param items      消耗的物品列表
  * @param attributes 形变后玩家的属性目标值，键为属性名、值为绝对值
+ * @param ability    技能配置，为空时按生物类型回退到默认技能
  */
 public record MorphDefinition(
         ResourceLocation entity,
@@ -36,7 +38,8 @@ public record MorphDefinition(
         int xpLevels,
         int xpPoints,
         List<MorphCost.ItemCost> items,
-        Map<String, Double> attributes
+        Map<String, Double> attributes,
+        Optional<AbilitySpec> ability
 ) {
     /** RGB 颜色编解码器，解析 #RRGGBB 字符串并写成大写十六进制。 */
     public static final Codec<Integer> RGB_COLOR = Codec.STRING.comapFlatMap(MorphDefinition::parseColor, MorphDefinition::formatColor);
@@ -50,7 +53,8 @@ public record MorphDefinition(
             Codec.intRange(0, 1_000_000).optionalFieldOf("xp_levels", 0).forGetter(MorphDefinition::xpLevels),
             Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("xp_points", 0).forGetter(MorphDefinition::xpPoints),
             MorphCost.ItemCost.CODEC.listOf().optionalFieldOf("items", List.of()).forGetter(MorphDefinition::items),
-            Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("attributes", Map.of()).forGetter(MorphDefinition::attributes)
+            Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("attributes", Map.of()).forGetter(MorphDefinition::attributes),
+            AbilitySpec.CODEC.optionalFieldOf("ability").forGetter(MorphDefinition::ability)
     ).apply(instance, MorphDefinition::new));
 
     /**

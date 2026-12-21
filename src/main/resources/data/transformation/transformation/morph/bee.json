@@ -1,11 +1,5 @@
 {
   "entity": "minecraft:bee",
   "category": "animal",
-  "xp_points": 60,
-  "items": [
-    {
-      "item": "minecraft:poppy",
-      "count": 1
-    }
-  ]
+  "xp_points": 100
 }

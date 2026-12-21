@@ -3,11 +3,10 @@ package com.chinaex123.transformation.api;
 import com.chinaex123.transformation.Transformation;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.*;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -16,7 +15,8 @@ import java.util.Set;
 /**
  * 形变属性工具。
  * <p>
- * 把 JSON 里 attributes 配置的目标值转换成作用于玩家的属性修饰符。
+ * 把形变后的目标属性值转换成作用于玩家的属性修饰符。
+ * 目标值由两部分合并：形变生物类型的默认属性自动继承，再叠加 JSON 里 attributes 的覆盖项。
  * 配置值是形变后该属性的绝对值，例如 max_health 填 10.0 表示形变后最大生命为 10。
  * 实现上按目标值减玩家原版基础值注册 ADD_VALUE 修饰符，取消形变时按固定 id 全部移除。
  */
@@ -89,6 +89,60 @@ public final class MorphAttributes {
     }
 
     /**
+     * 按形变生物类型与数据包覆写值应用属性。
+     * <p>
+     * 先取该生物类型的默认属性作为继承值，再用 JSON 里的 attributes 逐项覆盖，
+     * 最后交给 apply 统一换算修饰符。生物没有的属性保持玩家原值。
+     *
+     * @param entity    目标实体，形变时为服务端玩家
+     * @param morphType 形变生物类型，可为 null
+     * @param overrides JSON 里显式配置的属性目标值
+     */
+    public static void applyForMorph(LivingEntity entity, @Nullable EntityType<?> morphType, Map<String, Double> overrides) {
+        Map<String, Double> targets = new HashMap<>();
+        if (morphType != null) {
+            targets.putAll(inheritedTargets(morphType));
+        }
+        targets.putAll(overrides);
+        apply(entity, targets);
+    }
+
+    /**
+     * 读取生物类型默认属性里与玩家共通的条目。
+     * <p>
+     * 只读取 DefaultAttributes 里的基础值，不创建实体实例。
+     * 体型属性 scale 不参与继承，避免与真实尺寸叠加造成双重缩放；
+     * 移速属性 movement_speed 不参与继承，生物移速属性是 AI 内部尺度（常见 0.2~0.3），
+     * 而玩家移动直接用属性值当移动系数（0.1 为常速），直接抄过来会变成 2~3 倍速，
+     * 需要调整移速时由数据包 JSON 的 attributes 显式指定。
+     *
+     * @param type 生物实体类型
+     * @return 属性键到生物默认值的映射
+     */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Double> inheritedTargets(EntityType<?> type) {
+        AttributeSupplier supplier;
+        try {
+            supplier = DefaultAttributes.getSupplier((EntityType<? extends LivingEntity>) type);
+        } catch (Exception e) {
+            return Map.of();
+        }
+        if (supplier == null) {
+            return Map.of();
+        }
+        Map<String, Double> targets = new HashMap<>();
+        for (Binding binding : BINDINGS.values()) {
+            if ("scale".equals(binding.key()) || "movement_speed".equals(binding.key())) {
+                continue;
+            }
+            if (supplier.hasAttribute(binding.attribute())) {
+                targets.put(binding.key(), supplier.getValue(binding.attribute()));
+            }
+        }
+        return targets;
+    }
+
+    /**
      * 应用形变属性。
      * <p>
      * 先清掉旧的形变属性修饰符，再按定义应用新的属性目标值。
@@ -100,11 +154,7 @@ public final class MorphAttributes {
      * @param targets 属性键到目标值的映射，值为形变后的绝对值而非增量
      */
     public static void apply(LivingEntity entity, Map<String, Double> targets) {
-        remove(entity);
-        if (targets.isEmpty()) {
-            return;
-        }
-        boolean touchedMaxHealth = false;
+        removeModifiers(entity);
         for (Map.Entry<String, Double> entry : targets.entrySet()) {
             Binding binding = BINDINGS.get(entry.getKey());
             if (binding == null) {
@@ -120,13 +170,8 @@ public final class MorphAttributes {
                 continue;
             }
             instance.addTransientModifier(new AttributeModifier(modifierId(binding.key()), amount, AttributeModifier.Operation.ADD_VALUE));
-            if ("max_health".equals(binding.key())) {
-                touchedMaxHealth = true;
-            }
         }
-        if (touchedMaxHealth && entity.getHealth() > entity.getMaxHealth()) {
-            entity.setHealth(entity.getMaxHealth());
-        }
+        clampHealth(entity);
     }
 
     /**
@@ -137,11 +182,34 @@ public final class MorphAttributes {
      * @param entity 目标实体，取消形变时为服务端玩家
      */
     public static void remove(LivingEntity entity) {
+        removeModifiers(entity);
+        clampHealth(entity);
+    }
+
+    /**
+     * 只移除修饰符，不处理当前生命值。
+     * <p>
+     * 供 apply 在应用新属性前清理旧修饰符，避免切换形态时被中间态的最大生命压血。
+     *
+     * @param entity 目标实体
+     */
+    private static void removeModifiers(LivingEntity entity) {
         for (Binding binding : BINDINGS.values()) {
             AttributeInstance instance = entity.getAttribute(binding.attribute());
             if (instance != null) {
                 instance.removeModifier(modifierId(binding.key()));
             }
+        }
+    }
+
+    /**
+     * 当前生命超出最大生命时压回上限。
+     *
+     * @param entity 目标实体
+     */
+    private static void clampHealth(LivingEntity entity) {
+        if (entity.getHealth() > entity.getMaxHealth()) {
+            entity.setHealth(entity.getMaxHealth());
         }
     }
 

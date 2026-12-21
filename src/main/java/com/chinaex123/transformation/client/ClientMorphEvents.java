@@ -2,10 +2,12 @@ package com.chinaex123.transformation.client;
 
 import com.chinaex123.transformation.api.MorphApi;
 import com.chinaex123.transformation.api.MorphDefinition;
+import com.chinaex123.transformation.api.MorphSounds;
 import com.chinaex123.transformation.client.gui.MorphScreen;
 import com.chinaex123.transformation.client.render.MorphFirstPersonArm;
 import com.chinaex123.transformation.client.render.PlayerMorphDummies;
 import com.chinaex123.transformation.client.render.SoulGhostManager;
+import com.chinaex123.transformation.network.C2SAbilityPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -18,6 +20,11 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * 客户端事件总入口。
@@ -25,6 +32,21 @@ import net.neoforged.neoforge.common.NeoForge;
  * 负责按键打开界面、形变后的玩家渲染，以及飘魂特效的推进与渲染。
  */
 public final class ClientMorphEvents {
+
+    /** 上一次处理过的客户端世界，用于切换世界时清理旧的音效假实体缓存。 */
+    private static ClientLevel lastSoundLevel;
+
+    /** 记录每个客户端玩家上一次看到的形变状态，用于检测形变变化或玩家重建并刷新实体尺寸。 */
+    private static final Map<Integer, SeenMorph> LAST_MORPH_IDS = new HashMap<>();
+
+    /**
+     * 玩家上一次被观察到的形变状态。
+     *
+     * @param morphId 当时的形变 id，人类形态为 null
+     * @param player  当时观察到的玩家实体实例，重生或换维度后实例可能变化
+     */
+    private record SeenMorph(@Nullable ResourceLocation morphId, Player player) {
+    }
 
     private ClientMorphEvents() {
     }
@@ -36,6 +58,7 @@ public final class ClientMorphEvents {
      */
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(MorphKeys.OPEN_GUI);
+        event.register(MorphKeys.ABILITY);
     }
 
     /**
@@ -67,11 +90,56 @@ public final class ClientMorphEvents {
                 minecraft.setScreen(new MorphScreen());
             }
         }
+        while (MorphKeys.ABILITY.consumeClick()) {
+            if (minecraft.screen == null && minecraft.player != null
+                    && MorphApi.currentMorphId(minecraft.player).isPresent()) {
+                PacketDistributor.sendToServer(new C2SAbilityPayload());
+            }
+        }
         ClientLevel level = minecraft.level;
         if (level != null) {
+            if (lastSoundLevel != level) {
+                if (lastSoundLevel != null) {
+                    MorphSounds.clear(lastSoundLevel);
+                }
+                lastSoundLevel = level;
+            }
             PlayerMorphDummies.tick(level);
+            refreshChangedDimensions(level);
+        } else {
+            if (lastSoundLevel != null) {
+                MorphSounds.clear(lastSoundLevel);
+                lastSoundLevel = null;
+            }
+            LAST_MORPH_IDS.clear();
         }
         SoulGhostManager.tick();
+    }
+
+    /**
+     * 检测形变变化并刷新玩家实体尺寸。
+     * <p>
+     * 客户端没有形变切换的回调，逐 tick 比对上帧的形变 id：
+     * 变化的玩家会重建碰撞箱与眼高，让镜头和碰撞立即跟上新生物体型。
+     *
+     * @param level 当前客户端世界
+     */
+    private static void refreshChangedDimensions(ClientLevel level) {
+        LAST_MORPH_IDS.entrySet().removeIf(entry -> !(level.getEntity(entry.getKey()) instanceof Player));
+        for (Player player : level.players()) {
+            ResourceLocation current = MorphApi.currentMorphId(player).orElse(null);
+            SeenMorph seen = LAST_MORPH_IDS.get(player.getId());
+            if (seen == null) {
+                if (current != null) {
+                    player.refreshDimensions();
+                }
+                LAST_MORPH_IDS.put(player.getId(), new SeenMorph(current, player));
+            } else if (seen.player() != player
+                    || (current == null ? seen.morphId() != null : !current.equals(seen.morphId()))) {
+                LAST_MORPH_IDS.put(player.getId(), new SeenMorph(current, player));
+                player.refreshDimensions();
+            }
+        }
     }
 
     /**

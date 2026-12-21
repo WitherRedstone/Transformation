@@ -3,11 +3,6 @@
   "name": "自爆虫",
   "name_color": "#7CFC8A",
   "category": "monster",
-  "xp_levels": 2,
-  "items": [
-    {
-      "item": "minecraft:gunpowder",
-      "count": 2
-    }
-  ]
+  "xp_levels": 1,
+  "ability": "creeper_explode"
 }

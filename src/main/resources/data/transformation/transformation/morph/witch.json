@@ -1,11 +1,6 @@
 {
   "entity": "minecraft:witch",
   "category": "monster",
-  "xp_levels": 3,
-  "items": [
-    {
-      "item": "minecraft:redstone",
-      "count": 2
-    }
-  ]
+  "xp_levels": 1,
+  "ability": "witch_potion"
 }

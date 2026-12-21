@@ -2,11 +2,24 @@
   "required": true,
   "package": "com.chinaex123.transformation.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "EntityTraitsMixin",
+    "LivingEntityTraitsMixin",
+    "MobTargetTruceMixin",
+    "NearestAttackableTargetGoalTruceMixin",
+    "PlayerTraitsMixin",
+    "TargetGoalTruceMixin",
+    "accessor.EntitySoundInvoker",
+    "accessor.LivingEntitySoundInvoker",
+    "accessor.MobSoundInvoker",
+    "accessor.NearestAttackableTargetGoalAccessor",
+    "accessor.TargetGoalAccessor"
+  ],
   "client": [
     "InventoryScreenMixin",
     "LivingEntityRendererMixin",
-    "RenderTypeMixin"
+    "RenderTypeMixin",
+    "accessor.LivingEntityRendererInvoker"
   ],
   "injectors": {
     "defaultRequire": 1

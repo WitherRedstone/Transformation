@@ -1,11 +1,12 @@
 {
   "entity": "minecraft:ghast",
   "category": "monster",
-  "xp_levels": 5,
-  "items": [
-    {
-      "item": "minecraft:ghast_tear",
-      "count": 1
+  "xp_levels": 1,
+  "ability": {
+    "type": "ghast_fireball",
+    "cooldown_ticks": 60,
+    "params": {
+      "explosion_power": 1
     }
-  ]
+  }
 }

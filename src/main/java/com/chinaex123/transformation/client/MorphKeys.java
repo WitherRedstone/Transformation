@@ -6,7 +6,7 @@ import net.minecraft.client.KeyMapping;
 /**
  * 客户端按键定义。
  * <p>
- * 默认按 O 键打开形变与图鉴界面。
+ * 默认按 O 键打开形变与图鉴界面，按 V 键释放当前形变生物的技能。
  */
 public final class MorphKeys {
 
@@ -18,6 +18,14 @@ public final class MorphKeys {
             "key.transformation.open_gui",
             InputConstants.Type.KEYSYM,
             InputConstants.KEY_O,
+            CATEGORY
+    );
+
+    /** 释放当前形变生物技能的按键，默认绑定 V 键。 */
+    public static final KeyMapping ABILITY = new KeyMapping(
+            "key.transformation.ability",
+            InputConstants.Type.KEYSYM,
+            InputConstants.KEY_V,
             CATEGORY
     );
 }

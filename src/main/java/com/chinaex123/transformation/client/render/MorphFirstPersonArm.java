@@ -1,27 +1,14 @@
 package com.chinaex123.transformation.client.render;
 
+import com.chinaex123.transformation.mixin.accessor.LivingEntityRendererInvoker;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.model.BlazeModel;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.IllagerModel;
-import net.minecraft.client.model.IronGolemModel;
-import net.minecraft.client.model.LlamaModel;
-import net.minecraft.client.model.OcelotModel;
-import net.minecraft.client.model.PandaModel;
-import net.minecraft.client.model.PigModel;
-import net.minecraft.client.model.PolarBearModel;
-import net.minecraft.client.model.QuadrupedModel;
-import net.minecraft.client.model.RavagerModel;
-import net.minecraft.client.model.SpiderModel;
-import net.minecraft.client.model.SquidModel;
+import net.minecraft.client.model.*;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -68,8 +55,7 @@ public final class MorphFirstPersonArm {
         }
         applyViewOffset(poseStack, model);
         part.xRot = 0.0F;
-        ResourceLocation texture = textureOf(renderer, dummy);
-        part.render(poseStack, buffer.getBuffer(RenderType.entityCutoutNoCull(texture)), packedLight, OverlayTexture.NO_OVERLAY);
+        part.render(poseStack, buffer.getBuffer(renderLayerOf(renderer, dummy)), packedLight, OverlayTexture.NO_OVERLAY);
         return true;
     }
 
@@ -158,14 +144,18 @@ public final class MorphFirstPersonArm {
     }
 
     /**
-     * 取形变生物的贴图位置。
+     * 取形变生物渲染器自身使用的渲染层。
+     * <p>
+     * 走渲染器的图层选择而不是写死某种渲染类型，
+     * 半透明、发光等特殊生物的手部贴图与本体保持一致的渲染方式。
+     * getRenderType 通过访问器 mixin 调用。
      *
      * @param renderer 形变生物渲染器
      * @param dummy    形变生物假实体
-     * @return 该生物使用的贴图位置
+     * @return 该生物本体使用的渲染层
      */
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private static ResourceLocation textureOf(LivingEntityRenderer renderer, LivingEntity dummy) {
-        return renderer.getTextureLocation(dummy);
+    @SuppressWarnings("rawtypes")
+    private static RenderType renderLayerOf(LivingEntityRenderer renderer, LivingEntity dummy) {
+        return ((LivingEntityRendererInvoker) renderer).transformation$invokeGetRenderType(dummy, true, false, false);
     }
 }

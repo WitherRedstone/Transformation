@@ -1,11 +1,5 @@
 {
   "entity": "minecraft:zombie_villager",
   "category": "monster",
-  "xp_levels": 2,
-  "items": [
-    {
-      "item": "minecraft:emerald",
-      "count": 1
-    }
-  ]
+  "xp_levels": 1
 }

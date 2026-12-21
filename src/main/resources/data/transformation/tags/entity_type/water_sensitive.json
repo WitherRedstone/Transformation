@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:blaze",
+    "minecraft:enderman",
+    "minecraft:strider",
+    "minecraft:snow_golem"
+  ]
+}

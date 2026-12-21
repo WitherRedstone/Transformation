@@ -8,7 +8,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -104,19 +106,44 @@ public sealed interface MorphCost permits MorphCost.XpLevels, MorphCost.XpPoints
          */
         @Override
         public boolean canAfford(Player player) {
-            return this.points <= 0 || player.totalExperience >= this.points;
+            return this.points <= 0 || MorphCost.totalExperience(player) >= this.points;
         }
 
         /**
          * 扣除对应的经验值点数。
+         * <p>
+         * 按「等级总经验 + 当前等级进度」计算剩余总经验，反推新的等级与进度后写回并让服务端同步，
+         * 不依赖可能失准的 totalExperience 字段，也能正确跨等级扣减。
          *
          * @param player 服务端玩家
          */
         @Override
         public void consume(Player player) {
-            if (this.points > 0) {
-                player.giveExperiencePoints(-this.points);
+            if (this.points <= 0) {
+                return;
             }
+            long remaining = Math.max(0L, MorphCost.totalExperience(player) - this.points);
+            int low = 0;
+            int high = Math.max(0, player.experienceLevel);
+            while (low < high) {
+                int mid = (low + high + 1) >>> 1;
+                if (MorphCost.totalXpForLevel(mid) <= remaining) {
+                    low = mid;
+                } else {
+                    high = mid - 1;
+                }
+            }
+            int newLevel = low;
+            int needed = MorphCost.xpNeededForLevel(newLevel);
+            long inLevel = Math.max(0L, remaining - MorphCost.totalXpForLevel(newLevel));
+            float newProgress = needed <= 0 ? 0.0F : Math.min(0.99999994F, (float) inLevel / (float) needed);
+            if (player instanceof ServerPlayer serverPlayer) {
+                // 标记经验不同步，下一 tick 服务端把新的等级与进度发给客户端
+                serverPlayer.setExperienceLevels(newLevel);
+            }
+            player.experienceLevel = newLevel;
+            player.experienceProgress = newProgress;
+            player.totalExperience = (int) Math.min(Integer.MAX_VALUE, remaining);
         }
 
         /**
@@ -128,6 +155,57 @@ public sealed interface MorphCost permits MorphCost.XpLevels, MorphCost.XpPoints
         public Component describe() {
             return Component.translatable("transformation.cost.xp_points", this.points);
         }
+    }
+
+    /**
+     * 计算升级到指定等级所需的总经验值。
+     * <p>
+     * 与原版升级曲线一致：0~16 级每级递增 2，17~31 级每级递增 5，32 级以上每级递增 9。
+     *
+     * @param level 经验等级，小于等于 0 时为 0
+     * @return 从 0 级升到该等级累计所需的总经验值
+     */
+    static long totalXpForLevel(int level) {
+        if (level <= 0) {
+            return 0L;
+        }
+        if (level <= 16) {
+            return (long) level * level + 6L * level;
+        }
+        if (level <= 31) {
+            return Math.round(2.5D * level * level - 40.5D * level + 360.0D);
+        }
+        return Math.round(4.5D * level * level - 162.5D * level + 2220.0D);
+    }
+
+    /**
+     * 计算指定等级升到下一级所需经验值。
+     *
+     * @param level 当前经验等级
+     * @return 升到下一级需要的经验值
+     */
+    static int xpNeededForLevel(int level) {
+        if (level >= 30) {
+            return 112 + (level - 30) * 9;
+        }
+        return level >= 15 ? 37 + (level - 15) * 5 : 7 + level * 2;
+    }
+
+    /**
+     * 按等级与当前进度计算玩家当前总经验值。
+     * <p>
+     * 不直接读取 totalExperience 字段：/xp set levels、按等级扣费等操作不会维护该字段，
+     * 会出现等级很高但字段偏低的情况；按等级曲线加当前进度计算的结果与经验条显示一致。
+     *
+     * @param player 玩家实例
+     * @return 当前持有的总经验值
+     */
+    static long totalExperience(Player player) {
+        int level = Math.max(0, player.experienceLevel);
+        int needed = xpNeededForLevel(level);
+        float progress = Mth.clamp(player.experienceProgress, 0.0F, 1.0F);
+        long inLevel = Math.clamp(needed - 1L, 0L, Math.round((double) progress * (double) needed));
+        return totalXpForLevel(level) + inLevel;
     }
 
     /**

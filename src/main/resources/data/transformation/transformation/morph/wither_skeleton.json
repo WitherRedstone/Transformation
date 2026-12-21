@@ -2,11 +2,5 @@
   "entity": "minecraft:wither_skeleton",
   "name_color": "#FF8A8A",
   "category": "monster",
-  "xp_levels": 4,
-  "items": [
-    {
-      "item": "minecraft:coal",
-      "count": 2
-    }
-  ]
+  "xp_levels": 1
 }

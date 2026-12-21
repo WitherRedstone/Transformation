@@ -32,5 +32,11 @@
   "transformation.tooltip.hint_cancel": "左键：取消形变",
   "transformation.tooltip.hint_favorite": "右键：收藏",
   "transformation.tooltip.hint_unfavorite": "右键：取消收藏",
-  "transformation.tooltip.creative_direct": "创造模式：未收录也可直接形变（点击即可）"
+  "transformation.tooltip.creative_direct": "创造模式：未收录也可直接形变（点击即可）",
+  "key.transformation.ability": "释放当前形变技能",
+  "transformation.tooltip.ability": "按 V 使用该生物的技能",
+  "transformation.ability.none": "当前形态没有可用技能",
+  "transformation.ability.cooldown": "技能冷却中，还需 %s 秒",
+  "transformation.ability.cow_need_bucket": "需要手持空铁桶",
+  "transformation.ability.teleport_blocked": "此处无法安全传送到目标位置"
 }

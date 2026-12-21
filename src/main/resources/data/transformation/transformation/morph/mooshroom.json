@@ -1,11 +1,5 @@
 {
   "entity": "minecraft:mooshroom",
   "category": "animal",
-  "xp_levels": 1,
-  "items": [
-    {
-      "item": "minecraft:wheat",
-      "count": 3
-    }
-  ]
+  "xp_points": 100
 }

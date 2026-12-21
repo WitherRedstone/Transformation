@@ -1,11 +1,5 @@
 {
   "entity": "minecraft:iron_golem",
   "category": "animal",
-  "xp_levels": 4,
-  "items": [
-    {
-      "item": "minecraft:iron_ingot",
-      "count": 4
-    }
-  ]
+  "xp_points": 100
 }

@@ -1,6 +1,7 @@
 package com.chinaex123.transformation.client.gui;
 
 import com.chinaex123.transformation.api.*;
+import com.chinaex123.transformation.api.ability.MorphAbilities;
 import com.chinaex123.transformation.client.MorphKeys;
 import com.chinaex123.transformation.client.render.EntityDummyPool;
 import com.chinaex123.transformation.client.render.EntityPreviewRenderer;
@@ -881,6 +882,9 @@ public class MorphScreen extends Screen {
             lines.add(Component.translatable(entry.favorite()
                     ? "transformation.tooltip.hint_unfavorite"
                     : "transformation.tooltip.hint_favorite").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        if (MorphAbilities.has(definition)) {
+            lines.add(Component.translatable("transformation.tooltip.ability").withStyle(ChatFormatting.AQUA));
         }
         return lines;
     }

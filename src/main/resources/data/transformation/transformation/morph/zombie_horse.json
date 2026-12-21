@@ -1,11 +1,5 @@
 {
   "entity": "minecraft:zombie_horse",
   "category": "monster",
-  "xp_levels": 2,
-  "items": [
-    {
-      "item": "minecraft:rotten_flesh",
-      "count": 4
-    }
-  ]
+  "xp_levels": 1
 }

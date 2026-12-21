@@ -1,5 +1,5 @@
 {
   "entity": "minecraft:phantom",
   "category": "monster",
-  "xp_points": 120
+  "xp_levels": 1
 }

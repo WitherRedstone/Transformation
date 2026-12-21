@@ -1,5 +1,5 @@
 {
   "entity": "minecraft:slime",
   "category": "monster",
-  "xp_points": 80
+  "xp_levels": 1
 }

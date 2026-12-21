@@ -1,11 +1,5 @@
 {
   "entity": "minecraft:cat",
   "category": "animal",
-  "xp_points": 40,
-  "items": [
-    {
-      "item": "minecraft:cod",
-      "count": 1
-    }
-  ]
+  "xp_points": 100
 }

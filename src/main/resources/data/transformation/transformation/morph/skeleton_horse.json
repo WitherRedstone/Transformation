@@ -1,11 +1,5 @@
 {
   "entity": "minecraft:skeleton_horse",
   "category": "monster",
-  "xp_levels": 2,
-  "items": [
-    {
-      "item": "minecraft:bone",
-      "count": 4
-    }
-  ]
+  "xp_levels": 1
 }

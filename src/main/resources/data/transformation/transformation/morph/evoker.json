@@ -1,11 +1,6 @@
 {
   "entity": "minecraft:evoker",
   "category": "monster",
-  "xp_levels": 5,
-  "items": [
-    {
-      "item": "minecraft:emerald",
-      "count": 1
-    }
-  ]
+  "xp_levels": 1,
+  "ability": "evoker_fangs"
 }

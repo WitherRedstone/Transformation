@@ -1,11 +1,5 @@
 {
   "entity": "minecraft:giant",
   "category": "monster",
-  "xp_levels": 6,
-  "items": [
-    {
-      "item": "minecraft:zombie_head",
-      "count": 1
-    }
-  ]
+  "xp_levels": 1
 }

@@ -1,11 +1,5 @@
 {
   "entity": "minecraft:fox",
   "category": "animal",
-  "xp_points": 50,
-  "items": [
-    {
-      "item": "minecraft:sweet_berries",
-      "count": 2
-    }
-  ]
+  "xp_points": 100
 }
