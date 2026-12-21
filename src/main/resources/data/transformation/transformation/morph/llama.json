@@ -2,5 +2,8 @@
   "entity": "minecraft:llama",
   "category": "animal",
   "xp_points": 100,
-  "ability": "llama_spit"
+  "ability": {
+    "type": "llama_spit",
+    "cooldown_ticks": 40
+  }
 }

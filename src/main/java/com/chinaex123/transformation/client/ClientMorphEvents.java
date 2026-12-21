@@ -173,7 +173,7 @@ public final class ClientMorphEvents {
         if (type == null) {
             return;
         }
-        LivingEntity dummy = PlayerMorphDummies.get(player, morphId, type);
+        LivingEntity dummy = PlayerMorphDummies.get(player, morphId, type, definition.variant().orElse(null));
         if (dummy == null) {
             return;
         }
@@ -211,7 +211,7 @@ public final class ClientMorphEvents {
         if (definition == null || definition.entityType() == null) {
             return;
         }
-        LivingEntity dummy = PlayerMorphDummies.get(player, morphId, definition.entityType());
+        LivingEntity dummy = PlayerMorphDummies.get(player, morphId, definition.entityType(), definition.variant().orElse(null));
         if (dummy == null) {
             return;
         }

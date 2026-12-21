@@ -4,9 +4,11 @@ import com.chinaex123.transformation.Transformation;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
 import java.util.*;
@@ -119,9 +121,10 @@ public final class MorphRegistry {
     }
 
     /**
-     * 查询某种实体对应的形变 id。
+     * 查询某种实体类型对应的基础形变 id。
      * <p>
-     * 按定义里 entity 字段的资源 id 逐一比对，没有定义时返回空。
+     * 优先返回没有配置 variant 的基础定义，没有基础定义时回退到该类型 id 最小的定义；
+     * 没有定义时返回空。需要按实体实际状态区分变体时用接收实体的重载。
      *
      * @param access 注册表访问器
      * @param type   实体类型
@@ -129,11 +132,59 @@ public final class MorphRegistry {
      */
     public static Optional<ResourceLocation> morphIdForEntity(RegistryAccess access, EntityType<?> type) {
         ResourceLocation typeId = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        ResourceLocation first = null;
         for (Map.Entry<ResourceLocation, MorphDefinition> entry : entries(access)) {
-            if (entry.getValue().entity().equals(typeId)) {
+            MorphDefinition definition = entry.getValue();
+            if (!definition.entity().equals(typeId)) {
+                continue;
+            }
+            if (!definition.hasVariant()) {
                 return Optional.of(entry.getKey());
             }
+            if (first == null) {
+                first = entry.getKey();
+            }
         }
-        return Optional.empty();
+        return Optional.ofNullable(first);
+    }
+
+    /**
+     * 按实体实际状态查询对应的形变 id。
+     * <p>
+     * 保存实体 NBT 后，在该实体类型的所有定义里挑选变体条件命中的定义：
+     * 优先条件键最多的变体，其次取 id 字典序较小的；没有命中变体时回退到基础定义。
+     * 击杀收录闪电苦力怕这类特殊形态时走这里，普通形态不会误匹配到变体。
+     *
+     * @param access 注册表访问器
+     * @param entity 死亡实体
+     * @return 对应的形变 id，该实体类型没有任何定义时为空
+     */
+    public static Optional<ResourceLocation> morphIdForEntity(RegistryAccess access, LivingEntity entity) {
+        ResourceLocation typeId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        CompoundTag entityTag = entity.saveWithoutId(new CompoundTag());
+        ResourceLocation base = null;
+        ResourceLocation matched = null;
+        int matchedKeys = -1;
+        for (Map.Entry<ResourceLocation, MorphDefinition> entry : entries(access)) {
+            MorphDefinition definition = entry.getValue();
+            if (!definition.entity().equals(typeId)) {
+                continue;
+            }
+            if (!definition.hasVariant()) {
+                if (base == null) {
+                    base = entry.getKey();
+                }
+                continue;
+            }
+            if (!definition.variantMatches(entityTag)) {
+                continue;
+            }
+            int keys = definition.variantKeyCount();
+            if (keys > matchedKeys || (keys == matchedKeys && (matched == null || entry.getKey().compareTo(matched) < 0))) {
+                matchedKeys = keys;
+                matched = entry.getKey();
+            }
+        }
+        return Optional.ofNullable(matched != null ? matched : base);
     }
 }

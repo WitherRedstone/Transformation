@@ -11,9 +11,7 @@
     "TargetGoalTruceMixin",
     "accessor.EntitySoundInvoker",
     "accessor.LivingEntitySoundInvoker",
-    "accessor.MobSoundInvoker",
-    "accessor.NearestAttackableTargetGoalAccessor",
-    "accessor.TargetGoalAccessor"
+    "accessor.MobSoundInvoker"
   ],
   "client": [
     "InventoryScreenMixin",

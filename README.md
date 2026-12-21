@@ -9,12 +9,12 @@
 - `O` 键打开界面：
   - 顶部页签：**形变**（已收录，可切换） / **图鉴**（游戏内所有生物，未收录显示剪影）。
   - 左侧分类：**生物** / **怪物**（形变页在怪物下方多一个 **收藏**）。
-  - 卡片：生物模型、名字、血量；模型朝向跟随鼠标视角（转角按体型自适应：限制最宽处横向摆动 ≤6px，最大转角 15°~60°，俯仰 ≤±20°；宽长体型如蜘蛛转得小、窄高体型转得多）；左键形变为该生物（当前形态则取消形变），右键收藏 / 取消收藏；滚轮按行翻页，也可按住右侧滚动条上下拖拽。
-- 被动特性：火焰免疫类生物（烈焰人、岩浆怪、炽足兽等）免疫火焰与岩浆；水生生物（鱼、鱿鱼、溺尸、守卫者等）可在水下呼吸；烈焰人、末影人、炽足兽、雪傀儡接触水会受伤。
+  - 卡片：生物模型、名字、血量；模型朝向跟随鼠标视角（转角按体型自适应：限制最宽处横向摆动 ≤6px，最大转角 15°~60°，俯仰 ≤±20°；宽长体型如蜘蛛转得小、窄高体型转得多）；左键形变为该生物（当前形态则取消形变），右键收藏 / 取消收藏；滚轮按行翻页，也可按住右侧滚动条上下拖拽；关闭界面后再次按 `O` 打开会恢复到上次的页签、分类与滚动位置。
+- 被动特性：火焰免疫类生物（烈焰人、岩浆怪、炽足兽等）免疫火焰与岩浆；水生生物（鱼、鱿鱼、溺尸、守卫者等）可在水下呼吸；烈焰人、末影人、炽足兽、雪傀儡接触水会受伤；鸡形变获得缓降效果，下落速度受限且落地不摔伤。
 - 音效：形变后受伤、死亡、落地音效与脚步声改用形变生物自己的音效（通过假实体调用生物音效逻辑，脚步声按玩家位置播放）；有环境音的生物按环境音间隔随机播放环境音。
 - 环境与温度：骷髅、流浪者、僵尸、僵尸村民、溺尸、幻翼形变后白天暴露在阳光下会燃烧（戴头盔先消耗头盔耐久，损坏后清空头盔栏）；雪傀儡形变在 `snow_golem_melts` 群系持续受到 1 点火焰伤害；蝙蝠形变获得夜视效果。创造模式、旁观与死亡状态不触发燃烧与高温伤害。
 - AI 同类免战：形变成某种生物后，同类型的生物不会主动把玩家选作攻击目标，已在追击的也会放弃；玩家对任意生物造成伤害（近战、弓箭、三叉戟等）后进入 15 秒敌意状态，期间所有敌对生物恢复主动攻击。
-- `V` 键释放当前形变生物的技能：苦力怕同款爆炸（破坏方块，受 mobGriefing 规则控制）、末影人瞬移到准星位置、末影螨随机瞬移、烈焰人/恶魂火球、唤魔者尖牙、女巫喷溅药水、雪傀儡雪球连射、羊驼/行商羊驼吐口水、监守者音爆、牛挤奶（手持空铁桶）；冷却中动作栏提示剩余秒数。
+- `V` 键释放当前形变生物的技能：苦力怕同款爆炸（破坏方块，受 mobGriefing 规则控制，不会伤到释放者自己）、末影人瞬移到准星位置、末影螨随机瞬移、烈焰人/恶魂火球、唤魔者尖牙、女巫喷溅药水、雪傀儡雪球连射、羊驼/行商羊驼吐口水、监守者音爆、牛挤奶（手持空铁桶）；冷却中动作栏提示剩余秒数。
 - 形变状态下第一人称空手抬手：显示形变生物的手部模型（人形取左右手臂，四足/羊驼/豹猫/劫掠兽取前腿，灾厄村民与铁傀儡取手臂，鱿鱼取触手，烈焰人取短棒；其余没有手部部件的生物第一人称隐藏手臂），走该生物渲染器自己的渲染层，持物品时照常渲染物品。
 - 形变状态下打开原版物品栏 / 创造模式物品栏：玩家模型预览也显示为形变后的生物，同样跟随鼠标转头并按体型自适应缩放；预览里模型自带的上下浮动按体型衰减（体型相对 1.8 格的比例平方，下限 0.10：悦灵等小体型只保留轻微浮动，人类体型及以上保持原版幅度，世界里不受影响）。
 - 代价不足、未收录等操作会在动作栏给出提示；创造模式下无视代价直接形变（提示框显示「无消耗」）。
@@ -22,7 +22,7 @@
 
 ## 数据包 JSON
 
-路径：`data/<命名空间>/transformation/morph/<名称>.json`（注册表 key 为 `transformation:morph`，本模组内置 80 个原版生物定义位于 `data/transformation/transformation/morph/`）。
+路径：`data/<命名空间>/transformation/morph/<名称>.json`（注册表 key 为 `transformation:morph`，本模组内置 81 份定义位于 `data/transformation/transformation/morph/`：80 个原版生物及其变体，其中 `creeper_charged.json` 是闪电苦力怕变体）。
 
 **内置数据代价规则**：41 个生物（`category: "animal"`）统一 `xp_points: 100`；39 个怪物（`category: "monster"`）统一 `xp_levels: 1`。不写任何代价字段就是免费形变；`xp_levels`、`xp_points`、`items` 可以同时写，会全部检查并一起扣除。
 
@@ -40,7 +40,8 @@
     { "item": "minecraft:gunpowder", "count": 2 }
   ],
   "attributes": { "max_health": 20.0 }, // 可选，覆盖自动继承的属性目标值（绝对值）
-  "ability": "creeper_explode"        // 可选，技能 id 或对象；不写按生物类型回退默认技能，"none" 关闭技能
+  "ability": "creeper_explode",       // 可选，技能 id 或对象；不写按生物类型回退默认技能，"none" 关闭技能
+  "variant": { "powered": true }      // 可选，实体变体 NBT；写了的定义是与基础形态不同的变体卡片
 }
 ```
 
@@ -100,15 +101,15 @@
 - `enableCosts` 为 `false` 或玩家处于创造模式时不检查也不扣除任何代价。
 - `attributes` 默认从生物类型默认属性自动继承（不含 `scale` 与 `movement_speed`），写了的键以 JSON 为准；可用键：`max_health`、`movement_speed`、`attack_damage`、`attack_speed`、`attack_knockback`、`armor`、`armor_toughness`、`knockback_resistance`、`step_height`、`scale`、`jump_strength`、`entity_interaction_range`、`block_interaction_range`、`safe_fall_distance`、`fall_damage_multiplier`、`gravity`、`luck`。
 
-**技能 ability**：形变生物的 V 键技能由 JSON 决定，字段里写技能 id，内部按 id 找处理器调用，参数和冷却也在 JSON 里配。
+**技能 ability**：形变生物的 V 键技能由 JSON 决定，字段里写技能 id，内部按 id 找处理器调用；冷却刻数、伤害等参数也都在 JSON 里配，不需要改代码。
 
 ```json
-// 写法 1：只写技能 id
+// 写法 1：只写技能 id，使用内置默认冷却
 { "entity": "minecraft:creeper", "ability": "creeper_explode" }
 ```
 
 ```json
-// 写法 2：对象写法，可覆盖冷却刻数并传参数（内置 ghast.json 就是这种）
+// 写法 2：对象写法，冷却与参数全由 JSON 控制（内置带技能的 JSON 都是这种写法）
 {
   "entity": "minecraft:ghast",
   "ability": {
@@ -124,9 +125,43 @@
 { "entity": "minecraft:cow", "ability": "none" }
 ```
 
+```json
+// 写法 4：给任意生物配一个纯 JSON 的伤害技能——伤害射线：最远 12 格、伤害 6、击退 1
+{
+  "entity": "minecraft:zombie",
+  "category": "monster",
+  "xp_levels": 1,
+  "ability": {
+    "type": "damage_ray",
+    "cooldown_ticks": 80,
+    "params": { "range": 12, "damage": 6, "knockback": 1, "bypass_armor": false }
+  }
+}
+```
+
+```json
+// 写法 5：状态效果技能 apply_effects——给自己上力量与抗性提升，或对周围生物上缓慢与虚弱
+{
+  "entity": "minecraft:cow",
+  "ability": {
+    "type": "apply_effects",
+    "cooldown_ticks": 400,
+    "params": { "target": "self" },
+    "effects": [
+      { "effect": "minecraft:strength", "duration": 200, "amplifier": 0 },
+      "minecraft:resistance"
+    ]
+  }
+}
+```
+
+`ability.effects` 是一个数组，每一项可以只写效果 id 字符串（默认 200 刻、等级 0），也可以写成对象指定 `duration`（持续刻数，默认 200）与 `amplifier`（等级，默认 0，即 I 级为 0、II 级为 1）。
+
+冷却规则：`ability.cooldown_ticks` 单位为游戏刻（20 刻 = 1 秒），写在对象里就会覆盖该技能的默认冷却，写 `0` 表示无冷却；不写则用技能的默认冷却。内置 12 个带技能的生物 JSON 已全部显式写上 `cooldown_ticks` 与伤害相关参数，直接改数值即可调整。
+
 内置技能 id 与可配参数如下（参数写在 `params` 里，不写用默认值；`cooldown_ticks` 不写用默认冷却）：
 
-- `creeper_explode`：默认冷却 200 刻（10 秒）；参数 `power`（3.0）、`fire`（false）、`break_blocks`（true）；原地引发与苦力怕相同的爆炸，受 mobGriefing 规则控制是否破坏方块，`break_blocks` 写 false 则只炸不毁方块
+- `creeper_explode`：默认冷却 200 刻（10 秒）；参数 `power`（3.0）、`fire`（false）、`break_blocks`（true）；原地引发与苦力怕相同的爆炸，受 mobGriefing 规则控制是否破坏方块，`break_blocks` 写 false 则只炸不毁方块；爆炸不会伤害释放者自己，也不会把释放者击退
 - `enderman_teleport`：默认冷却 40 刻（2 秒）；参数 `range`（32）；瞬移到准星位置并自动找安全落点
 - `endermite_teleport`：默认冷却 80 刻（4 秒）；参数 `range`（8）、`vertical_range`（8）、`attempts`（16）；周围随机瞬移
 - `blaze_fireball`：默认冷却 30 刻（1.5 秒）；无参数；小火球
@@ -137,9 +172,36 @@
 - `llama_spit`：默认冷却 40 刻（2 秒）；参数 `speed`（1.5）；吐口水
 - `sonic_boom`：默认冷却 200 刻（10 秒）；参数 `range`（15）、`damage`（10）、`knockback`（2）；音爆射线并击退
 - `cow_milk`：默认冷却 100 刻（5 秒）；参数 `hunger_ticks`（200）；手持空铁桶挤奶
+- `damage_ray`：默认冷却 40 刻（2 秒）；参数 `range`（15）、`damage`（8）、`knockback`（0.5）、`bypass_armor`（false）；通用伤害射线，沿视线命中射线上所有生物并击退，`bypass_armor` 为 true 时改用无视护甲的魔法伤害
+- `damage_area`：默认冷却 60 刻（3 秒）；参数 `radius`（4）、`damage`（6）、`knockback`（0.5）、`bypass_armor`（false）；通用范围伤害，对自身周围半径内生物造成伤害并向外击退，不含释放者自己
+- `apply_effects`：默认冷却 200 刻（10 秒）；参数 `target`（self，可写 nearby 对周围生物生效）、`radius`（5，nearby 时作用半径）、`include_self`（false，nearby 时是否也加给自己）；配合 `ability.effects` 数组使用，把列出的状态效果加给目标，未知效果 id 会记一次警告并跳过，没有任何有效效果时不进冷却
 
-- 内置 12 个带技能的生物（creeper、enderman、endermite、blaze、ghast、evoker、witch、snow_golem、llama、trader_llama、warden、cow）的 JSON 里已经写了 `ability`，其余生物没写也没有默认技能。
+- 伤害参数：爆炸类用 `creeper_explode.power`、`ghast_fireball.explosion_power`；音爆用 `sonic_boom.damage` / `knockback` / `range`；所有技能都能用 `damage_ray` / `damage_area` 自由配伤害、范围、击退与是否穿甲。原版投掷物与尖牙的伤害由原版类固定（`evoker_fangs` 尖牙 6 点、`llama_spit` 1 点、`snowball_volley` 雪球无直接伤害），需要自定义数值时用 `damage_ray` / `damage_area` 或爆炸参数。
+- 内置 12 个带技能的生物（creeper、enderman、endermite、blaze、ghast、evoker、witch、snow_golem、llama、trader_llama、warden、cow）的 JSON 里已经写了 `ability`（闪电苦力怕变体另外配了威力 6 的 `creeper_explode`），其余生物没写也没有默认技能。
 - 没写 `ability` 的旧数据包会回退到按生物类型的默认技能（和改之前一致）；写了未登记的技能 id 时只打一次警告并按无技能处理，不影响数据包加载。
+
+**实体变体 variant**：同一个实体类型的特殊状态（如闪电苦力怕）写成独立定义文件，`entity` 仍填基础实体类型，`variant` 写要套在实体 NBT 上的键值（键名与原版实体存档一致，如 `powered`、`Size`、`IsBaby`、`Color`、`Variant` 等），只写需要区分的状态键，不要写坐标、`Motion`、`UUID` 这类运行时字段。
+
+```json
+// creeper_charged.json：闪电苦力怕变体
+{
+  "entity": "minecraft:creeper",
+  "name": "闪电苦力怕",
+  "name_color": "#55FFFF",
+  "category": "monster",
+  "xp_levels": 1,
+  "variant": { "powered": true },
+  "ability": { "type": "creeper_explode", "cooldown_ticks": 200, "params": { "power": 6.0 } }
+}
+```
+
+规划与行为：
+
+- 不新增分类按钮或页签：变体作为独立卡片直接排在基础形态卡片后面，仍在原来的「生物 / 怪物 / 收藏」分类里；基础形态（不写 `variant`）排前，变体按定义 id 升序。
+- 变体是完整的一份形变定义：可单独设置名字、颜色、代价、属性、技能，可独立收录、收藏、切换形态；图鉴里未收录的变体会显示带变体外观的剪影，创造模式可直接点击形变。
+- 击杀收录按实体实际 NBT 匹配：击杀闪电苦力怕解锁 `transformation:creeper_charged`，击杀普通苦力怕解锁 `transformation:creeper`；条件键越多越优先，没有命中任何变体时回退到基础定义。
+- 界面卡片预览、物品栏预览、第三人称形变模型与第一人称手臂都会先把 `variant` NBT 套到假实体上再渲染，所以闪电苦力怕的充能发光层会正常显示；没有写 `variant` 的基础定义不受影响。
+- 内置示例为 `creeper_charged.json`（闪电苦力怕，`variant` 为 `powered: true`，技能威力 6.0 对应充能苦力怕的双倍爆炸）。
 
 ## 兼容其他模组与数据包
 

@@ -59,7 +59,7 @@ public final class MorphInventoryPreview {
         if (type == null) {
             return false;
         }
-        LivingEntity dummy = PlayerMorphDummies.get(player, morphId, type);
+        LivingEntity dummy = PlayerMorphDummies.get(player, morphId, type, definition.variant().orElse(null));
         if (dummy == null) {
             return false;
         }

@@ -2,5 +2,8 @@
   "entity": "minecraft:witch",
   "category": "monster",
   "xp_levels": 1,
-  "ability": "witch_potion"
+  "ability": {
+    "type": "witch_potion",
+    "cooldown_ticks": 60
+  }
 }

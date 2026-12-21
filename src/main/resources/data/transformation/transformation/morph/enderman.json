@@ -2,5 +2,8 @@
   "entity": "minecraft:enderman",
   "category": "monster",
   "xp_levels": 1,
-  "ability": "enderman_teleport"
+  "ability": {
+    "type": "enderman_teleport",
+    "cooldown_ticks": 40
+  }
 }

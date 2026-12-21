@@ -2,5 +2,8 @@
   "entity": "minecraft:cow",
   "category": "animal",
   "xp_points": 100,
-  "ability": "cow_milk"
+  "ability": {
+    "type": "cow_milk",
+    "cooldown_ticks": 100
+  }
 }

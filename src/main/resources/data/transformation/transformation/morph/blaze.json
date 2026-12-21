@@ -2,5 +2,8 @@
   "entity": "minecraft:blaze",
   "category": "monster",
   "xp_levels": 1,
-  "ability": "blaze_fireball"
+  "ability": {
+    "type": "blaze_fireball",
+    "cooldown_ticks": 30
+  }
 }

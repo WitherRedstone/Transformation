@@ -2,5 +2,8 @@
   "entity": "minecraft:evoker",
   "category": "monster",
   "xp_levels": 1,
-  "ability": "evoker_fangs"
+  "ability": {
+    "type": "evoker_fangs",
+    "cooldown_ticks": 100
+  }
 }

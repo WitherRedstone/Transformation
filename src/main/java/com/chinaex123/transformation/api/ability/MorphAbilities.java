@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,8 +16,11 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.*;
@@ -25,6 +29,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -130,7 +136,7 @@ public final class MorphAbilities {
                 warnUnknown(spec.id());
                 return null;
             }
-            MorphAbility base = handler.create(new AbilityParams(spec.params()));
+            MorphAbility base = handler.create(new AbilityParams(spec.params(), spec.effects()));
             if (base == null) {
                 return null;
             }
@@ -240,6 +246,14 @@ public final class MorphAbilities {
                         params.getFloat("damage", 10.0F), params.getDouble("knockback", 2.0D))));
         registerHandler("cow_milk", params -> new SimpleAbility(100,
                 player -> cowMilk(player, params.getInt("hunger_ticks", 200))));
+        registerHandler("damage_ray", params -> new SimpleAbility(40,
+                player -> damageRay(player, params.getDouble("range", 15.0D), params.getFloat("damage", 8.0F),
+                        params.getDouble("knockback", 0.5D), params.getBoolean("bypass_armor", false))));
+        registerHandler("damage_area", params -> new SimpleAbility(60,
+                player -> damageArea(player, params.getDouble("radius", 4.0D), params.getFloat("damage", 6.0F),
+                        params.getDouble("knockback", 0.5D), params.getBoolean("bypass_armor", false))));
+        registerHandler("apply_effects", params -> new SimpleAbility(200,
+                player -> applyEffects(player, params)));
 
         // 没有在 JSON 里写 ability 的生物按类型回退到这些默认技能
         TYPE_ABILITIES.put(EntityType.CREEPER, new SimpleAbility(200, MorphAbilities::creeperExplode));
@@ -271,6 +285,7 @@ public final class MorphAbilities {
      * <p>
      * 与苦力怕一致使用生物爆炸交互：受 mobGriefing 规则和生物破坏事件控制是否破坏方块，
      * 破坏时方块正常掉落；break_blocks 为 false 时改为不破坏方块。
+     * 伤害计算器排除释放者本人，自己不受伤也不被爆炸击退，其余生物与方块照常受影响。
      *
      * @param player      释放技能的玩家
      * @param power       爆炸威力
@@ -283,7 +298,20 @@ public final class MorphAbilities {
         Level.ExplosionInteraction interaction = breakBlocks
                 ? Level.ExplosionInteraction.MOB
                 : Level.ExplosionInteraction.NONE;
-        level.explode(player, player.getX(), player.getY(), player.getZ(), power, fire, interaction);
+        ExplosionDamageCalculator calculator = new ExplosionDamageCalculator() {
+            @Override
+            public boolean shouldDamageEntity(Explosion explosion, Entity entity) {
+                return entity != player && super.shouldDamageEntity(explosion, entity);
+            }
+
+            @Override
+            public float getKnockbackMultiplier(Entity entity) {
+                return entity == player ? 0.0F : super.getKnockbackMultiplier(entity);
+            }
+        };
+        DamageSource damageSource = Explosion.getDefaultDamageSource(level, player);
+        level.explode(player, damageSource, calculator,
+                player.getX(), player.getY(), player.getZ(), power, fire, interaction);
         return true;
     }
 
@@ -643,6 +671,157 @@ public final class MorphAbilities {
         player.displayClientMessage(Component.translatable("transformation.ability.cow_need_bucket"), true);
         playAt(level, player, SoundEvents.COW_AMBIENT, 1.0F, 1.0F);
         return false;
+    }
+
+    /**
+     * 通用伤害射线技能，沿视线方向对命中的生物造成可配置伤害与击退。
+     * <p>
+     * 伤害、距离、击退与是否无视护甲都由 JSON 参数决定，可同时命中射线上多个目标；
+     * 命中与否都视为释放成功并进入冷却。
+     *
+     * @param player      释放技能的玩家
+     * @param range       射线最远距离，单位为格
+     * @param damage      命中伤害
+     * @param knockback   命中击退强度
+     * @param bypassArmor 是否无视护甲，为真时改用魔法伤害
+     * @return 始终成功
+     */
+    private static boolean damageRay(ServerPlayer player, double range, float damage, double knockback, boolean bypassArmor) {
+        ServerLevel level = player.serverLevel();
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle();
+        Vec3 end = eye.add(look.scale(Math.max(0.0D, range)));
+        AABB search = new AABB(eye, end).inflate(1.5D);
+        DamageSource source = damageSource(player, bypassArmor);
+        Vec3 hitPos = end;
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, search,
+                entity -> entity != player && entity.isAlive() && !entity.isSpectator())) {
+            var clip = target.getBoundingBox().inflate(0.3D).clip(eye, end);
+            if (clip.isPresent()) {
+                Vec3 point = clip.get();
+                if (eye.distanceTo(point) <= eye.distanceTo(hitPos)) {
+                    hitPos = point;
+                }
+                target.hurt(source, damage);
+                target.push(look.x * knockback, 0.1D, look.z * knockback);
+            }
+        }
+        level.sendParticles(ParticleTypes.CRIT, hitPos.x, hitPos.y, hitPos.z, 6, 0.2D, 0.2D, 0.2D, 0.05D);
+        playAt(level, player, SoundEvents.PLAYER_ATTACK_STRONG, 1.0F, 1.0F);
+        return true;
+    }
+
+    /**
+     * 通用范围伤害技能，对自身周围一定半径内的生物造成可配置伤害与击退。
+     * <p>
+     * 范围按球面距离判定，不含释放者自己；伤害、半径、击退与是否无视护甲由 JSON 参数决定。
+     *
+     * @param player      释放技能的玩家
+     * @param radius      作用半径，单位为格
+     * @param damage      命中伤害
+     * @param knockback   命中击退强度
+     * @param bypassArmor 是否无视护甲，为真时改用魔法伤害
+     * @return 始终成功
+     */
+    private static boolean damageArea(ServerPlayer player, double radius, float damage, double knockback, boolean bypassArmor) {
+        ServerLevel level = player.serverLevel();
+        double r = Math.max(0.0D, radius);
+        double radiusSqr = r * r;
+        AABB area = player.getBoundingBox().inflate(r);
+        DamageSource source = damageSource(player, bypassArmor);
+        Vec3 center = player.position();
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area,
+                entity -> entity != player && entity.isAlive() && !entity.isSpectator())) {
+            if (target.distanceToSqr(player) > radiusSqr) {
+                continue;
+            }
+            target.hurt(source, damage);
+            Vec3 direction = target.position().subtract(center);
+            Vec3 flat = new Vec3(direction.x, 0.0D, direction.z);
+            if (flat.lengthSqr() > 1.0E-4D) {
+                flat = flat.normalize();
+            }
+            target.push(flat.x * knockback, 0.15D, flat.z * knockback);
+        }
+        level.sendParticles(ParticleTypes.SWEEP_ATTACK, player.getX(), player.getY(0.6D), player.getZ(),
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+        playAt(level, player, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 1.0F);
+        return true;
+    }
+
+    /**
+     * 状态效果技能，把 JSON effects 列表里的状态效果加给自己或周围生物。
+     * <p>
+     * target 参数为 self 时效果加给释放者，为 nearby 时加给半径内的其他生物
+     * （radius 默认 5 格，include_self 默认 false）；未知效果 id 记一次警告后跳过，
+     * 没有任何有效效果时不进入冷却。
+     *
+     * @param player 释放技能的玩家
+     * @param params 技能参数与效果列表
+     * @return 至少施加成功一个效果返回 true
+     */
+    private static boolean applyEffects(ServerPlayer player, AbilityParams params) {
+        if (params.effects().isEmpty()) {
+            return false;
+        }
+        ServerLevel level = player.serverLevel();
+        String target = params.getString("target", "self");
+        if ("nearby".equalsIgnoreCase(target)) {
+            double radius = Math.max(0.0D, params.getDouble("radius", 5.0D));
+            double radiusSqr = radius * radius;
+            boolean includeSelf = params.getBoolean("include_self", false);
+            boolean applied = false;
+            for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(radius),
+                    entity -> entity.isAlive() && !entity.isSpectator() && (includeSelf || entity != player))) {
+                if (entity.distanceToSqr(player) <= radiusSqr) {
+                    applied |= applyEffectsTo(entity, params.effects());
+                }
+            }
+            playAt(level, player, SoundEvents.SPLASH_POTION_BREAK, 1.0F, 1.0F);
+            return applied;
+        }
+        boolean applied = applyEffectsTo(player, params.effects());
+        playAt(level, player, SoundEvents.WITCH_DRINK, 1.0F, 1.0F);
+        return applied;
+    }
+
+    /**
+     * 把一组状态效果施加到目标生物身上。
+     *
+     * @param target  目标生物
+     * @param effects 效果列表
+     * @return 至少施加成功一个效果返回 true
+     */
+    private static boolean applyEffectsTo(LivingEntity target, List<EffectSpec> effects) {
+        boolean applied = false;
+        for (EffectSpec spec : effects) {
+            Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.getHolder(spec.effect()).orElse(null);
+            if (effect == null) {
+                if (WARNED_UNKNOWN_IDS.add("effect:" + spec.effect())) {
+                    Transformation.LOGGER.warn("Unknown mob effect '{}' in ability effects, ignored", spec.effect());
+                }
+                continue;
+            }
+            target.addEffect(new MobEffectInstance(effect, spec.duration(), spec.amplifier()));
+            applied = true;
+        }
+        return applied;
+    }
+
+    /**
+     * 按是否无视护甲选择技能伤害来源。
+     * <p>
+     * 默认用生物攻击伤害（受护甲减免且归属释放者），开启无视护甲时改用间接魔法伤害，
+     * 两种来源都会把伤害记在释放者名下，击杀与敌意判定能正常归属。
+     *
+     * @param player      释放技能的玩家
+     * @param bypassArmor 是否无视护甲
+     * @return 对应的伤害来源
+     */
+    private static DamageSource damageSource(ServerPlayer player, boolean bypassArmor) {
+        return bypassArmor
+                ? player.damageSources().indirectMagic(player, player)
+                : player.damageSources().mobAttack(player);
     }
 
     /**

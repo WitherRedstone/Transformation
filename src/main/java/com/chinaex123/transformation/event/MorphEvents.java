@@ -155,7 +155,7 @@ public final class MorphEvents {
         if (!(killer instanceof ServerPlayer player)) {
             return;
         }
-        Optional<ResourceLocation> morphId = MorphApi.morphIdFor(level.registryAccess(), victim.getType());
+        Optional<ResourceLocation> morphId = MorphApi.morphIdFor(level.registryAccess(), victim);
         if (morphId.isEmpty() || !MorphApi.unlock(player, morphId.get())) {
             return;
         }

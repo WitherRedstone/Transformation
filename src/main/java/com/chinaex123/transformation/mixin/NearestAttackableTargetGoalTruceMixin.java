@@ -1,10 +1,10 @@
 package com.chinaex123.transformation.mixin;
 
 import com.chinaex123.transformation.api.MorphTraits;
-import com.chinaex123.transformation.mixin.accessor.TargetGoalAccessor;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -35,7 +35,7 @@ public abstract class NearestAttackableTargetGoalTruceMixin {
     @Redirect(method = "findTarget", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getNearestPlayer(Lnet/minecraft/world/entity/ai/targeting/TargetingConditions;Lnet/minecraft/world/entity/LivingEntity;DDD)Lnet/minecraft/world/entity/player/Player;"))
     private Player transformation$findNearestAllowedPlayer(Level level, TargetingConditions conditions, LivingEntity source,
                                                            double x, double y, double z) {
-        Mob mob = ((TargetGoalAccessor) (Object) this).transformation$mob();
+        Mob mob = ((TargetGoal) (Object) this).mob;
         Player best = null;
         double bestDistance = Double.MAX_VALUE;
         for (Player candidate : level.players()) {

@@ -3,6 +3,7 @@ package com.chinaex123.transformation.api.ability;
 import com.mojang.datafixers.util.Either;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -14,18 +15,41 @@ import java.util.Map;
 public final class AbilityParams {
 
     /** 空参数集合，供没有参数需求的技能直接使用。 */
-    public static final AbilityParams EMPTY = new AbilityParams(Map.of());
+    public static final AbilityParams EMPTY = new AbilityParams(Map.of(), List.of());
 
     /** 参数键到参数值的映射，Either 左边为数字、右边为字符串。 */
     private final Map<String, Either<Double, String>> values;
 
+    /** 技能携带的状态效果列表，对应 JSON 里 ability.effects。 */
+    private final List<EffectSpec> effects;
+
     /**
-     * 创建技能参数集合。
+     * 创建不带状态效果的技能参数集合。
      *
      * @param values 参数键到参数值的映射
      */
     public AbilityParams(Map<String, Either<Double, String>> values) {
+        this(values, List.of());
+    }
+
+    /**
+     * 创建技能参数集合。
+     *
+     * @param values  参数键到参数值的映射
+     * @param effects 技能携带的状态效果列表
+     */
+    public AbilityParams(Map<String, Either<Double, String>> values, List<EffectSpec> effects) {
         this.values = Map.copyOf(values);
+        this.effects = List.copyOf(effects);
+    }
+
+    /**
+     * 取技能携带的状态效果列表。
+     *
+     * @return 不可修改的状态效果列表，没有配置时为空列表
+     */
+    public List<EffectSpec> effects() {
+        return this.effects;
     }
 
     /**

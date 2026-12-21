@@ -5,6 +5,9 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NumericTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
@@ -18,7 +21,8 @@ import java.util.*;
  * entity 为必填的生物类型。可选字段包括：name 显示名字，不写则读取实体本地化名；
  * name_color 名字颜色，格式为 #RRGGBB；category 分类，可选 animal 或 monster，不写则自动归类；
  * xp_levels 消耗的经验等级；xp_points 消耗的经验值；items 消耗的物品列表，每项含 item 与 count；
- * attributes 形变后玩家的属性目标值；ability 技能配置，可写技能 id 字符串或含 type/cooldown_ticks/params 的对象。
+ * attributes 形变后玩家的属性目标值；ability 技能配置，可写技能 id 字符串或含 type/cooldown_ticks/params 的对象；
+ * variant 实体变体数据，对应实体 NBT 片段，用于区分同一实体类型的特殊形态（例如闪电苦力怕的 powered）。
  *
  * @param entity     生物类型的资源 id，必填
  * @param name       自定义显示名字，为空时取实体本地化名
@@ -29,6 +33,7 @@ import java.util.*;
  * @param items      消耗的物品列表
  * @param attributes 形变后玩家的属性目标值，键为属性名、值为绝对值
  * @param ability    技能配置，为空时按生物类型回退到默认技能
+ * @param variant    实体变体数据，套在实体 NBT 上；为空表示该实体类型的基础形态
  */
 public record MorphDefinition(
         ResourceLocation entity,
@@ -39,7 +44,8 @@ public record MorphDefinition(
         int xpPoints,
         List<MorphCost.ItemCost> items,
         Map<String, Double> attributes,
-        Optional<AbilitySpec> ability
+        Optional<AbilitySpec> ability,
+        Optional<CompoundTag> variant
 ) {
     /** RGB 颜色编解码器，解析 #RRGGBB 字符串并写成大写十六进制。 */
     public static final Codec<Integer> RGB_COLOR = Codec.STRING.comapFlatMap(MorphDefinition::parseColor, MorphDefinition::formatColor);
@@ -54,7 +60,8 @@ public record MorphDefinition(
             Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("xp_points", 0).forGetter(MorphDefinition::xpPoints),
             MorphCost.ItemCost.CODEC.listOf().optionalFieldOf("items", List.of()).forGetter(MorphDefinition::items),
             Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("attributes", Map.of()).forGetter(MorphDefinition::attributes),
-            AbilitySpec.CODEC.optionalFieldOf("ability").forGetter(MorphDefinition::ability)
+            AbilitySpec.CODEC.optionalFieldOf("ability").forGetter(MorphDefinition::ability),
+            CompoundTag.CODEC.optionalFieldOf("variant").forGetter(MorphDefinition::variant)
     ).apply(instance, MorphDefinition::new));
 
     /**
@@ -65,6 +72,7 @@ public record MorphDefinition(
     public MorphDefinition {
         items = List.copyOf(items);
         attributes = Map.copyOf(attributes);
+        variant = variant.map(CompoundTag::copy);
     }
 
     /**
@@ -138,6 +146,84 @@ public record MorphDefinition(
             joiner.add(cost.describe().getString());
         }
         return joiner.toString();
+    }
+
+    /**
+     * 取实体变体数据的副本，供套用到预览或渲染假实体时使用。
+     *
+     * @return 变体数据副本，没有配置变体时返回 null
+     */
+    @Nullable
+    public CompoundTag variantTag() {
+        return this.variant.map(CompoundTag::copy).orElse(null);
+    }
+
+    /**
+     * 判断该定义是否配置了实体变体。
+     *
+     * @return 配置了变体返回 true
+     */
+    public boolean hasVariant() {
+        return this.variant.isPresent();
+    }
+
+    /**
+     * 判断给定实体的 NBT 是否满足本定义的变体条件。
+     * <p>
+     * 只比较 variant 里写出的键：基础形态（未配置 variant）恒为 true；
+     * 变体要求每个配置键都存在且值一致，数字类型按数值比较（1 与 1b 视为相同），
+     * 嵌套复合标签按键递归比较，其余按标签相等判断。
+     *
+     * @param entityTag 实体保存得到的 NBT
+     * @return 满足变体条件返回 true
+     */
+    public boolean variantMatches(CompoundTag entityTag) {
+        return this.variant.map(compoundTag -> compoundContains(entityTag, compoundTag)).orElse(true);
+    }
+
+    /**
+     * 计算变体条件的键数量，值越大条件越具体，用于同一实体的多个变体间择优。
+     *
+     * @return 变体顶层键数量，无变体时为 0
+     */
+    public int variantKeyCount() {
+        return this.variant.map(tag -> tag.getAllKeys().size()).orElse(0);
+    }
+
+    /**
+     * 递归检查实际复合标签是否包含期望复合标签的全部键与值。
+     *
+     * @param actual   实际标签
+     * @param expected 期望标签
+     * @return 全部满足返回 true
+     */
+    private static boolean compoundContains(CompoundTag actual, CompoundTag expected) {
+        for (String key : expected.getAllKeys()) {
+            if (!tagMatches(expected.get(key), actual.get(key))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 比较单个标签是否与期望值一致。
+     *
+     * @param expected 期望标签，可为 null
+     * @param actual   实际标签，可为 null
+     * @return 一致返回 true
+     */
+    private static boolean tagMatches(@Nullable Tag expected, @Nullable Tag actual) {
+        if (expected == null || actual == null) {
+            return false;
+        }
+        if (expected instanceof CompoundTag expectedCompound) {
+            return actual instanceof CompoundTag actualCompound && compoundContains(actualCompound, expectedCompound);
+        }
+        if (expected instanceof NumericTag expectedNumber && actual instanceof NumericTag actualNumber) {
+            return Double.compare(expectedNumber.getAsDouble(), actualNumber.getAsDouble()) == 0;
+        }
+        return expected.equals(actual);
     }
 
     /**

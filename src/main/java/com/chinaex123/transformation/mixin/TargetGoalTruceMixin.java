@@ -1,7 +1,6 @@
 package com.chinaex123.transformation.mixin;
 
 import com.chinaex123.transformation.api.MorphTraits;
-import com.chinaex123.transformation.mixin.accessor.TargetGoalAccessor;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.player.Player;
@@ -26,7 +25,7 @@ public abstract class TargetGoalTruceMixin {
      */
     @Inject(method = "canContinueToUse", at = @At("HEAD"), cancellable = true)
     private void transformation$dropIgnoredMorphTarget(CallbackInfoReturnable<Boolean> cir) {
-        Mob mob = ((TargetGoalAccessor) (Object) this).transformation$mob();
+        Mob mob = ((TargetGoal) (Object) this).mob;
         if (mob.getTarget() instanceof Player player && MorphTraits.shouldIgnoreTarget(mob, player)) {
             mob.setTarget(null);
             cir.setReturnValue(false);

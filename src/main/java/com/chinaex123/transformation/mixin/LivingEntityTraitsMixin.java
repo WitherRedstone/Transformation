@@ -19,7 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * 生物层面的形变特性注入。
  * <p>
  * 玩家处于形变状态时，实体尺寸改为形变生物的真实尺寸（自带眼高），
- * 碰撞箱、镜头高度与交互范围随之变化；怕水生物在接触水时改为会受到水伤害。
+ * 碰撞箱、镜头高度与交互范围随之变化；怕水生物在接触水时改为会受到水伤害；
+ * 蝙蝠形变获得虚拟夜视，鸡形变获得虚拟缓降。
  */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityTraitsMixin {
@@ -58,30 +59,42 @@ public abstract class LivingEntityTraitsMixin {
     }
 
     /**
-     * 形变为蝙蝠时视为拥有夜视效果。
+     * 形变为蝙蝠时视为拥有夜视效果，形变为鸡时视为拥有缓降效果。
+     * <p>
+     * 缓降会让下落速度被限制在很低的值，并在落地前清零摔落距离，实现鸡的延缓下降。
      *
      * @param effect 状态效果
-     * @param cir    返回回调，蝙蝠形变查询夜视时写入 true
+     * @param cir    返回回调，命中虚拟效果时写入 true
      */
     @Inject(method = "hasEffect", at = @At("HEAD"), cancellable = true)
-    private void transformation$morphBatNightVision(Holder<MobEffect> effect, CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof Player player && MobEffects.NIGHT_VISION.equals(effect)
-                && MorphTraits.currentType(player) == EntityType.BAT) {
+    private void transformation$morphVirtualEffects(Holder<MobEffect> effect, CallbackInfoReturnable<Boolean> cir) {
+        if (!((Object) this instanceof Player player)) {
+            return;
+        }
+        EntityType<?> type = MorphTraits.currentType(player);
+        if (type == EntityType.BAT && MobEffects.NIGHT_VISION.equals(effect)) {
+            cir.setReturnValue(true);
+        } else if (type == EntityType.CHICKEN && MobEffects.SLOW_FALLING.equals(effect)) {
             cir.setReturnValue(true);
         }
     }
 
     /**
-     * 形变为蝙蝠时返回一个永久的夜视效果实例。
+     * 返回虚拟效果实例，供读取效果与界面判断使用。
      *
      * @param effect 状态效果
-     * @param cir    返回回调，蝙蝠形变查询夜视时写入效果实例
+     * @param cir    返回回调，命中虚拟效果时写入对应效果实例
      */
     @Inject(method = "getEffect", at = @At("HEAD"), cancellable = true)
-    private void transformation$morphBatNightVisionInstance(Holder<MobEffect> effect, CallbackInfoReturnable<MobEffectInstance> cir) {
-        if ((Object) this instanceof Player player && MobEffects.NIGHT_VISION.equals(effect)
-                && MorphTraits.currentType(player) == EntityType.BAT) {
+    private void transformation$morphVirtualEffectInstance(Holder<MobEffect> effect, CallbackInfoReturnable<MobEffectInstance> cir) {
+        if (!((Object) this instanceof Player player)) {
+            return;
+        }
+        EntityType<?> type = MorphTraits.currentType(player);
+        if (type == EntityType.BAT && MobEffects.NIGHT_VISION.equals(effect)) {
             cir.setReturnValue(new MobEffectInstance(MobEffects.NIGHT_VISION, 100000, 0, false, false));
+        } else if (type == EntityType.CHICKEN && MobEffects.SLOW_FALLING.equals(effect)) {
+            cir.setReturnValue(new MobEffectInstance(MobEffects.SLOW_FALLING, 100000, 0, false, false));
         }
     }
 }

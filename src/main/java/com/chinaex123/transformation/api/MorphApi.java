@@ -160,6 +160,20 @@ public final class MorphApi {
     }
 
     /**
+     * 按实体实际状态查询对应的形变 id。
+     * <p>
+     * 用于击杀收录：同一实体类型的变体会按实体 NBT 匹配，例如闪电苦力怕匹配变体定义，
+     * 普通苦力怕匹配基础定义；没有命中变体时回退基础定义。
+     *
+     * @param access 注册表访问器
+     * @param entity 实体实例
+     * @return 对应的形变 id，未配置对应形变时为空
+     */
+    public static Optional<ResourceLocation> morphIdFor(RegistryAccess access, LivingEntity entity) {
+        return MorphRegistry.morphIdForEntity(access, entity);
+    }
+
+    /**
      * 解析形变定义对应的实体类型。
      * <p>
      * 数据包里引用了不存在的实体时返回空，调用方需要自行判空。

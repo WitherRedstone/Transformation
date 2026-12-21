@@ -1,6 +1,7 @@
 package com.chinaex123.transformation.client.render;
 
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -45,11 +46,25 @@ public final class PlayerMorphDummies {
      */
     @Nullable
     public static LivingEntity get(Player player, ResourceLocation morphId, EntityType<?> type) {
+        return get(player, morphId, type, null);
+    }
+
+    /**
+     * 取该玩家当前形态对应的假实体，没有或形态变化时按变体新建。
+     *
+     * @param player  客户端玩家
+     * @param morphId 当前形变 id
+     * @param type    形变对应的实体类型
+     * @param variant 形变定义的变体 NBT，基础形态传 null
+     * @return 假实体，创建失败返回 null
+     */
+    @Nullable
+    public static LivingEntity get(Player player, ResourceLocation morphId, EntityType<?> type, @Nullable CompoundTag variant) {
         Entry entry = ENTRIES.get(player.getId());
         if (entry != null && entry.morphId().equals(morphId)) {
             return entry.dummy();
         }
-        LivingEntity dummy = EntityDummyPool.create(type, player.level());
+        LivingEntity dummy = EntityDummyPool.create(type, variant, player.level());
         if (dummy == null) {
             ENTRIES.remove(player.getId());
             return null;

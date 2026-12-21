@@ -2,5 +2,8 @@
   "entity": "minecraft:snow_golem",
   "category": "animal",
   "xp_points": 100,
-  "ability": "snowball_volley"
+  "ability": {
+    "type": "snowball_volley",
+    "cooldown_ticks": 30
+  }
 }

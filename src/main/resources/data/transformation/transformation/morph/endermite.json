@@ -2,5 +2,8 @@
   "entity": "minecraft:endermite",
   "category": "monster",
   "xp_levels": 1,
-  "ability": "endermite_teleport"
+  "ability": {
+    "type": "endermite_teleport",
+    "cooldown_ticks": 80
+  }
 }

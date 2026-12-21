@@ -28,10 +28,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * 形变与图鉴主界面，按 O 键打开。
@@ -117,11 +114,16 @@ public class MorphScreen extends Screen {
     ) {
     }
 
-    /** 实体类型到预览假实体的缓存，避免每帧重建。 */
-    private final Map<EntityType<?>, LivingEntity> previews = new HashMap<>();
+    /** 卡片预览缓存，键为形变 id（有定义的卡片）或 entity:实体 id（无定义的图鉴卡片）。 */
+    private final Map<String, LivingEntity> previews = new HashMap<>();
 
-    /** 实体类型到形变 id 的索引，供图鉴页判断某生物是否有定义。 */
-    private final Map<EntityType<?>, ResourceLocation> morphIdByEntity = new HashMap<>();
+    /** 实体类型到其全部形变定义的索引，基础形态在前、变体按 id 升序。 */
+    private final Map<EntityType<?>, List<Map.Entry<ResourceLocation, MorphDefinition>>> defsByEntity = new IdentityHashMap<>();
+
+    /** 上次关闭界面时的页签、分类与滚动位置，重新打开时恢复。 */
+    private static MorphTab savedTab = MorphTab.MORPH;
+    private static SideTab savedSide = SideTab.ANIMAL;
+    private static int savedScrollRow;
 
     /** 形变 id 到定义的本地缓存，随注册表刷新一并重建。 */
     private final Map<ResourceLocation, MorphDefinition> definitions = new HashMap<>();
@@ -157,6 +159,30 @@ public class MorphScreen extends Screen {
      */
     public MorphScreen() {
         super(Component.translatable("transformation.gui.title"));
+        this.tab = savedTab;
+        this.side = savedSide;
+        if (this.tab == MorphTab.BESTIARY && this.side == SideTab.FAVORITES) {
+            this.side = SideTab.ANIMAL;
+        }
+        this.scrollRow = Math.max(0, savedScrollRow);
+    }
+
+    /**
+     * 记录当前页签、分类与滚动位置，关闭后重新打开时恢复到当前位置。
+     */
+    private void rememberState() {
+        savedTab = this.tab;
+        savedSide = this.side;
+        savedScrollRow = this.scrollRow;
+    }
+
+    /**
+     * 界面移除时保存当前浏览位置。
+     */
+    @Override
+    public void removed() {
+        this.rememberState();
+        super.removed();
     }
 
     // 初始化与状态刷新
@@ -255,7 +281,7 @@ public class MorphScreen extends Screen {
      */
     private void reloadDefinitions() {
         this.definitions.clear();
-        this.morphIdByEntity.clear();
+        this.defsByEntity.clear();
         this.previews.clear();
         if (this.minecraft == null || this.minecraft.level == null) {
             return;
@@ -265,29 +291,43 @@ public class MorphScreen extends Screen {
             this.definitions.put(entry.getKey(), entry.getValue());
             EntityType<?> type = entry.getValue().entityType();
             if (type != null) {
-                this.morphIdByEntity.putIfAbsent(type, entry.getKey());
+                this.defsByEntity.computeIfAbsent(type, key -> new ArrayList<>()).add(entry);
             }
+        }
+        for (List<Map.Entry<ResourceLocation, MorphDefinition>> list : this.defsByEntity.values()) {
+            list.sort((a, b) -> {
+                int va = a.getValue().hasVariant() ? 1 : 0;
+                int vb = b.getValue().hasVariant() ? 1 : 0;
+                if (va != vb) {
+                    return Integer.compare(va, vb);
+                }
+                return a.getKey().compareTo(b.getKey());
+            });
         }
     }
 
     /**
      * 取或创建用于卡片预览的假实体。
      * <p>
-     * 龙与凋灵这类不适合放进卡片的直接跳过，结果按实体类型缓存。
+     * 龙与凋灵这类不适合放进卡片的直接跳过；
+     * 结果按形变 id（有定义）或实体 id（无定义）缓存，同一实体的不同变体各自持有预览实体。
      *
-     * @param type 要预览的实体类型
+     * @param morphId    形变 id，无定义的图鉴生物传 null
+     * @param type       要预览的实体类型
+     * @param definition 形变定义，无定义时传 null
      * @return 可渲染的假实体，跳过或创建失败时返回 null
      */
     @Nullable
-    private LivingEntity previewFor(EntityType<?> type) {
-        if (this.previews.containsKey(type)) {
-            return this.previews.get(type);
+    private LivingEntity previewFor(@Nullable ResourceLocation morphId, EntityType<?> type, @Nullable MorphDefinition definition) {
+        String key = morphId != null ? morphId.toString() : "entity:" + BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        if (this.previews.containsKey(key)) {
+            return this.previews.get(key);
         }
         LivingEntity preview = null;
         if (type != EntityType.PLAYER && type != EntityType.ENDER_DRAGON && type != EntityType.WITHER && this.minecraft.level != null) {
-            preview = EntityDummyPool.get(type, this.minecraft.level);
+            preview = EntityDummyPool.get(type, definition == null ? null : definition.variant().orElse(null), this.minecraft.level);
         }
-        this.previews.put(type, preview);
+        this.previews.put(key, preview);
         return preview;
     }
 
@@ -322,7 +362,7 @@ public class MorphScreen extends Screen {
                 if (requireKill && !data.isUnlocked(id)) {
                     continue;
                 }
-                LivingEntity preview = this.previewFor(type);
+                LivingEntity preview = this.previewFor(id, type, definition);
                 MorphCategory category = MorphApi.categoryOf(definition, preview);
                 boolean favorite = data.isFavorite(id);
                 boolean current = data.currentMorph().map(id::equals).orElse(false);
@@ -348,37 +388,62 @@ public class MorphScreen extends Screen {
                 if (type == EntityType.PLAYER || type == EntityType.ENDER_DRAGON || type == EntityType.WITHER) {
                     continue;
                 }
-                if (type.getCategory() == MobCategory.MISC && !this.morphIdByEntity.containsKey(type)) {
+                List<Map.Entry<ResourceLocation, MorphDefinition>> defs = this.defsByEntity.get(type);
+                if (defs == null) {
+                    defs = List.of();
+                }
+                if (type.getCategory() == MobCategory.MISC && defs.isEmpty()) {
                     continue;
                 }
-                LivingEntity preview = this.previewFor(type);
-                if (preview == null) {
+                if (defs.isEmpty()) {
+                    LivingEntity preview = this.previewFor(null, type, null);
+                    if (preview == null) {
+                        continue;
+                    }
+                    MorphCategory category = MorphApi.defaultCategory(preview);
+                    if (category == MorphCategory.ANIMAL) {
+                        unlockedAnimals++;
+                    } else {
+                        unlockedMonsters++;
+                    }
+                    if (this.side != SideTab.FAVORITES && !this.side.matches(category)) {
+                        continue;
+                    }
+                    if (this.side == SideTab.FAVORITES) {
+                        continue;
+                    }
+                    ResourceLocation cardId = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+                    this.entries.add(new CardEntry(cardId, null, type, preview, type.getDescription(), false, false, false, false));
                     continue;
                 }
-                ResourceLocation morphId = this.morphIdByEntity.get(type);
-                MorphDefinition definition = morphId == null ? null : this.definitions.get(morphId);
-                boolean collected = definition != null && (!requireKill || data.isUnlocked(morphId));
-                boolean unlocked = definition != null && (collected || player.isCreative());
-                MorphCategory category = definition != null ? MorphApi.categoryOf(definition, preview) : MorphApi.defaultCategory(preview);
-                if (category == MorphCategory.ANIMAL) {
-                    unlockedAnimals++;
-                } else {
-                    unlockedMonsters++;
+                for (Map.Entry<ResourceLocation, MorphDefinition> entry : defs) {
+                    ResourceLocation morphId = entry.getKey();
+                    MorphDefinition definition = entry.getValue();
+                    LivingEntity preview = this.previewFor(morphId, type, definition);
+                    if (preview == null) {
+                        continue;
+                    }
+                    boolean collected = !requireKill || data.isUnlocked(morphId);
+                    boolean unlocked = collected || player.isCreative();
+                    MorphCategory category = MorphApi.categoryOf(definition, preview);
+                    if (category == MorphCategory.ANIMAL) {
+                        unlockedAnimals++;
+                    } else {
+                        unlockedMonsters++;
+                    }
+                    boolean favorite = collected && data.isFavorite(morphId);
+                    if (favorite) {
+                        favoriteCount++;
+                    }
+                    if (this.side != SideTab.FAVORITES && !this.side.matches(category)) {
+                        continue;
+                    }
+                    if (this.side == SideTab.FAVORITES && !favorite) {
+                        continue;
+                    }
+                    boolean current = unlocked && data.currentMorph().map(morphId::equals).orElse(false);
+                    this.entries.add(new CardEntry(morphId, definition, type, preview, definition.displayName(type), unlocked, collected, favorite, current));
                 }
-                boolean favorite = morphId != null && collected && data.isFavorite(morphId);
-                if (favorite) {
-                    favoriteCount++;
-                }
-                if (this.side != SideTab.FAVORITES && !this.side.matches(category)) {
-                    continue;
-                }
-                if (this.side == SideTab.FAVORITES && !favorite) {
-                    continue;
-                }
-                ResourceLocation cardId = morphId != null ? morphId : BuiltInRegistries.ENTITY_TYPE.getKey(type);
-                Component name = definition != null ? definition.displayName(type) : type.getDescription();
-                boolean current = morphId != null && unlocked && data.currentMorph().map(morphId::equals).orElse(false);
-                this.entries.add(new CardEntry(cardId, definition, type, preview, name, unlocked, collected, favorite, current));
             }
         }
 
@@ -387,6 +452,7 @@ public class MorphScreen extends Screen {
             this.draggingScrollbar = false;
         }
         this.updateButtonStates(unlockedAnimals, unlockedMonsters, favoriteCount);
+        this.rememberState();
     }
 
     /**
@@ -434,6 +500,7 @@ public class MorphScreen extends Screen {
         this.scrollRow = 0;
         this.stateSignature = this.computeStateSignature();
         this.rebuildEntries();
+        this.rememberState();
     }
 
     /**
@@ -451,6 +518,7 @@ public class MorphScreen extends Screen {
         this.scrollRow = 0;
         this.stateSignature = this.computeStateSignature();
         this.rebuildEntries();
+        this.rememberState();
     }
 
     /**
@@ -753,6 +821,7 @@ public class MorphScreen extends Screen {
         double thumbTop = mouseY - this.scrollTrackY() - thumbH / 2.0D;
         double ratio = Mth.clamp(thumbTop / travel, 0.0D, 1.0D);
         this.scrollRow = (int) Math.round(ratio * maxRow);
+        this.rememberState();
     }
 
     /**
@@ -991,6 +1060,7 @@ public class MorphScreen extends Screen {
         int next = Mth.clamp(this.scrollRow - (int) Math.signum(scrollY), 0, this.maxScrollRow());
         if (next != this.scrollRow) {
             this.scrollRow = next;
+            this.rememberState();
             return true;
         }
         return false;
