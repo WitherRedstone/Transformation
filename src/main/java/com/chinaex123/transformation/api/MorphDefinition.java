@@ -20,7 +20,7 @@ import java.util.function.Function;
 /**
  * 单个形变的完整定义，来自数据包 data/<命名空间>/transformation/morph/<名称>.json。
  * <p>
- * entity 为必填的生物类型。可选字段包括：name 显示名字，不写则读取实体本地化名；
+ * entity 为必填的生物类型。可选字段包括：name 显示名字，可写本地化键或直接文本，不写则读取实体本地化名；
  * name_color 名字颜色，格式为 #RRGGBB；category 分类，可选 animal 或 monster，不写则自动归类；
  * xp_levels 消耗的经验等级；xp_points 消耗的经验值；items 消耗的物品列表，每项含 item 与 count；
  * attributes 形变后玩家的属性目标值；ability 技能配置，可写技能 id 字符串或含 type/cooldown_ticks/params 的对象；
@@ -29,7 +29,7 @@ import java.util.function.Function;
  * water_breathing_link 是否让水下呼吸效果同时阻止岸上窒息，默认关闭。
  *
  * @param entity     生物类型的资源 id，必填
- * @param name       自定义显示名字，为空时取实体本地化名
+ * @param name       自定义显示名字，可写本地化键或直接文本，为空时取实体本地化名
  * @param nameColor  名字颜色，RGB 整数形式
  * @param category   形变分类，为空时按实体类型自动判断
  * @param xpLevels   消耗的经验等级，0 表示不消耗
@@ -124,17 +124,47 @@ public record MorphDefinition(
     /**
      * 生成形变名字的展示组件。
      * <p>
-     * 写了 name 用自定义名，否则取实体的本地化名，写了 name_color 则统一染色。
+     * 写了 name 用自定义名，点分格式的本地化键会翻译成当前语言，否则按直接文本显示；
+     * 不写则取实体的本地化名，写了 name_color 则统一染色。
      *
      * @param entityType 定义中实体 id 对应的类型，用于取本地化名
      * @return 带颜色的展示名字
      */
     public Component displayName(EntityType<?> entityType) {
-        Component base = this.name.<Component>map(Component::literal).orElseGet(entityType::getDescription);
+        Component base = this.name.<Component>map(raw -> isTranslationKey(raw)
+                ? Component.translatable(raw) : Component.literal(raw)).orElseGet(entityType::getDescription);
         if (this.nameColor.isPresent()) {
             return base.copy().withStyle(style -> style.withColor(this.nameColor.get()));
         }
         return base;
+    }
+
+    /**
+     * 判断名字是不是本地化键。
+     * <p>
+     * 协议是小写字母、数字、下划线、连字符和点组成的点分路径，至少包含一个点；
+     * 不含点的自定义名仍按直接文本处理，保证旧数据包的中文名继续可用。
+     *
+     * @param raw 数据包里写的名字
+     * @return 符合本地化键格式返回 true，否则返回 false
+     */
+    private static boolean isTranslationKey(String raw) {
+        if (raw.isEmpty() || raw.charAt(0) == '.' || raw.charAt(raw.length() - 1) == '.') {
+            return false;
+        }
+        boolean hasDot = false;
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '.') {
+                if (hasDot && raw.charAt(i - 1) == '.') {
+                    return false;
+                }
+                hasDot = true;
+            } else if (!(Character.isLowerCase(c) || Character.isDigit(c) || c == '_' || c == '-')) {
+                return false;
+            }
+        }
+        return hasDot;
     }
 
     /**

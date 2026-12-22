@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:cat",
+  "name": "transformation.morph.cat_calico",
+  "name_color": "#E0B070",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "variant": "minecraft:calico"
+  }
+}

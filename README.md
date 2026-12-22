@@ -21,34 +21,55 @@
 - 形变状态下第一人称空手抬手：显示形变生物的手部模型（人形取左右手臂，四足/羊驼/豹猫/劫掠兽取前腿，灾厄村民与铁傀儡取手臂，鱿鱼取触手，烈焰人取短棒；其余没有手部部件的生物第一人称隐藏手臂），走该生物渲染器自己的渲染层，持物品时照常渲染物品。
 - 形变状态下打开原版物品栏 / 创造模式物品栏：玩家模型预览也显示为形变后的生物，同样跟随鼠标转头并按体型自适应缩放；预览里模型自带的上下浮动按体型衰减（体型相对 1.8 格的比例平方，下限 0.10：悦灵等小体型只保留轻微浮动，人类体型及以上保持原版幅度，世界里不受影响）。
 - 代价不足、未收录等操作会在动作栏给出提示；创造模式下无视代价直接形变（提示框显示「无消耗」）。
-- 创造模式的额外便利：在「图鉴」页里，任何有形变定义的生物卡片都不再显示剪影，直接左键就能形变，无需先击杀收录；击杀仍照常把该生物收录进「形变」页（未收录的不能右键收藏）。
+- 创造模式的额外便利：在「图鉴」页里，任何有形变定义的生物卡片都不再显示剪影，直接左键就能形变，无需先击杀收录；「形变」页仍和生存模式一样只显示已收录的形变，不会因创造模式全解锁；击杀仍照常把该生物收录进「形变」页（未收录的不能右键收藏）。
 
 ## 数据包 JSON
 
-路径：`data/<命名空间>/transformation/morph/<名称>.json`（注册表 key 为 `transformation:morph`，本模组内置 83 份定义位于 `data/transformation/transformation/morph/`：82 个原版生物及其变体，其中 `creeper_charged.json` 是闪电苦力怕变体）。末影龙与凋灵也包含在内，形变后套用生物真实体型（末影龙 16×8 格、眼高约 6.8 格，会卡进狭小空间；凋灵 0.9×3.5 格），不做缩放妥协。
+路径：`data/<命名空间>/transformation/morph/<名称>.json`（注册表 key 为 `transformation:morph`，本模组内置 195 份定义位于 `data/transformation/transformation/morph/`：82 个原版生物加 113 份变体，覆盖闪电苦力怕、猫 10 色、狼 8 色、羊 15 色、马 6 色、鹦鹉 4 色、兔子 6 色、青蛙两色、雪狐、美西螈四色、蘑菇牛棕、羊驼/商队羊驼各 3 色、熊猫两型、山羊两型、热带鱼 11 种花纹、潜影贝 16 色、村民与僵尸村民各 9 种）。末影龙与凋灵也包含在内，形变后套用生物真实体型（末影龙 16×8 格、眼高约 6.8 格，会卡进狭小空间；凋灵 0.9×3.5 格），不做缩放妥协。
 
-**内置数据代价规则**：41 个生物（`category: "animal"`）统一 `xp_points: 100`；40 个怪物（`category: "monster"`，含闪电苦力怕变体）统一 `xp_levels: 1`；2 个 Boss（`category: "boss"`：末影龙、凋灵）统一 `xp_levels: 1`。不写任何代价字段就是免费形变；`xp_levels`、`xp_points`、`items` 可以同时写，会全部检查并一起扣除。
+**名字本地化**：内置定义的 `name` 统一写 `transformation.morph.<定义文件名>`，中英文本由 `gen_morph_data.py` 写进 `assets/transformation/lang/zh_cn.json` 与 `en_us.json`；自定义数据包可写自己的本地化键，也可继续写直接文本（不含点的名字按原样显示）。
 
-通用字段：
+**内置数据代价规则**：41 个生物本体（`category: "animal"`）统一 `xp_points: 100`，动物变体继承同一代价（`xp_points: 100`）；40 个怪物（`category: "monster"`，含闪电苦力怕与潜影贝变色变体）统一 `xp_levels: 1`，僵尸村民等怪物变体继承同一代价；2 个 Boss（`category: "boss"`：末影龙、凋灵）统一 `xp_levels: 1`。不写任何代价字段就是免费形变；`xp_levels`、`xp_points`、`items` 可以同时写，会全部检查并一起扣除。
+
+通用字段（示例把全部字段写齐，实际按需删掉可选字段即可）：
 
 ```json
 {
-  "entity": "minecraft:creeper",      // 必填，实体类型
-  "name": "自爆虫",                    // 可选，自定义显示名；不写则自动读取实体本地化名
-  "name_color": "#7CFC8A",            // 可选，名字颜色（#RRGGBB）
-  "category": "monster",              // 可选，animal（生物）/ monster（怪物）/ boss（Boss）；不写则自动归类：命中 c:bosses 标签算 Boss，实现 Enemy 的算怪物，其余算生物
-  "xp_levels": 1,                     // 可选，形变消耗的经验等级
-  "xp_points": 100,                   // 可选，形变消耗的经验值
-  "items": [                          // 可选，形变消耗的物品
+  "entity": "minecraft:creeper",
+  "name": "transformation.morph.creeper",
+  "name_color": "#7CFC8A",
+  "category": "monster",
+  "xp_levels": 1,
+  "xp_points": 100,
+  "items": [
     { "item": "minecraft:gunpowder", "count": 2 }
   ],
-  "attributes": { "max_health": 20.0 }, // 可选，覆盖自动继承的属性目标值（绝对值）
-  "ability": "creeper_explode",       // 可选，技能 id 或对象；不写按生物类型回退默认技能，"none" 关闭技能
-  "variant": { "powered": true },     // 可选，实体变体 NBT；写了的定义是与基础形态不同的变体卡片
-  "passive": "transformation.passive.slow_falling", // 可选，额外被动说明，字符串或字符串数组，可写本地化键或直接文本
-  "water_breathing_link": true // 可选，默认 false；开启后带水下呼吸效果时岸上窒息形变也不会耗氧
+  "attributes": {
+    "max_health": 20.0
+  },
+  "ability": "creeper_explode",
+  "variant": {
+    "powered": true
+  },
+  "passive": "transformation.passive.kill_regeneration",
+  "water_breathing_link": true
 }
 ```
+
+字段含义：
+
+- `entity`：必填，生物类型的资源 id，例如 `minecraft:creeper`。
+- `name`：可选，显示名。可写本地化键（如 `transformation.morph.creeper`）或直接文本；不写则取实体自身的本地化名。
+- `name_color`：可选，名字颜色，`#RRGGBB` 格式。
+- `category`：可选，分类为 `animal` / `monster` / `boss`。不写则自动归类：命中 `c:bosses` 标签算 Boss，实现 Enemy 的算怪物，其余算生物。
+- `xp_levels`：可选，形变消耗的经验等级数。
+- `xp_points`：可选，形变消耗的经验值点数。
+- `items`：可选，形变消耗的物品列表，每项含 `item` 和 `count`。
+- `attributes`：可选，形变后玩家属性的目标值（绝对值），会覆盖自动继承的属性。
+- `ability`：可选，技能 id 字符串或技能对象；不写按生物类型回退默认技能，写 `"none"` 关闭技能。
+- `variant`：可选，实体 NBT 片段，用于区分同一实体类型的特殊形态；写了的定义就是独立变体卡片。
+- `passive`：可选，额外被动说明，字符串或字符串数组，可写本地化键或直接文本。
+- `water_breathing_link`：可选，默认 `false`；开启后带水下呼吸效果时，岸上窒息形变也不会耗氧。
 
 **消耗物品 / 组合代价示例**：
 
@@ -208,7 +229,7 @@
 // creeper_charged.json：闪电苦力怕变体
 {
   "entity": "minecraft:creeper",
-  "name": "闪电苦力怕",
+  "name": "transformation.morph.creeper_charged",
   "name_color": "#55FFFF",
   "category": "monster",
   "xp_levels": 1,
@@ -219,11 +240,18 @@
 
 规划与行为：
 
-- 不新增分类按钮或页签：变体作为独立卡片直接排在基础形态卡片后面，仍在原来的「生物 / 怪物 / Boss / 收藏」分类里；基础形态（不写 `variant`）排前，变体按定义 id 升序。
-- 变体是完整的一份形变定义：可单独设置名字、颜色、代价、属性、技能，可独立收录、收藏、切换形态；图鉴里未收录的变体会显示带变体外观的剪影，创造模式可直接点击形变。
+- 不新增分类按钮或页签：主列表按实体类型聚合，一种生物只显示一张基础形态卡（不写 `variant` 的定义）；点击这张卡进入变体选择子界面，里面按同样卡片样式列出该实体的全部形变，点左上「← 返回」或按 Esc 回到主列表。只有一种定义的生物点击后直接形变，行为和以前一样。
+- 分类计数按实体去重，不再把变体重复计入；收藏分类里任一变体被收藏，该生物卡就会显示。
+- 主列表里带变体的卡（同一实体有多份定义）在悬停详情里显示「该生物拥有变体」：未按住 Shift 时是一行提示、左键提示改为「选择变体」；按住 Shift 时用「变体：」分组列出该实体全部形变名字（基础形态在前、变体按 id 升序）。变体是数据结构本身决定的，不用标签；变体子界面里每张卡就是具体形态，不再重复提示。
+- 变体是完整的一份形变定义：可单独设置名字、颜色、代价、属性、技能，可独立收录、收藏、切换形态；变体子界面里未收录的变体显示带变体外观的锁定卡，创造模式可直接点击形变。
 - 击杀收录按实体实际 NBT 匹配：击杀闪电苦力怕解锁 `transformation:creeper_charged`，击杀普通苦力怕解锁 `transformation:creeper`；条件键越多越优先，没有命中任何变体时回退到基础定义。
 - 界面卡片预览、物品栏预览、第三人称形变模型与第一人称手臂都会先把 `variant` NBT 套到假实体上再渲染，所以闪电苦力怕的充能发光层会正常显示；没有写 `variant` 的基础定义不受影响。
-- 内置示例为 `creeper_charged.json`（闪电苦力怕，`variant` 为 `powered: true`，技能威力 6.0 对应充能苦力怕的双倍爆炸）。
+- 内置变体共 113 份（含闪电苦力怕），字段按 1.21.1 实体存档确认，基础形态（虎斑猫、浅灰狼、白羊、白马、红蓝鹦鹉、棕兔、普通山羊、奶油羊驼、红蘑菇牛、普通熊猫、原生潜影贝、柯布鱼、平原村民、平原僵尸村民等）不写 `variant`，作为通配符兜底，不重复建卡：
+  - 注册键字符串：`frog_warm` / `frog_cold`（`variant` 为 `minecraft:warm` / `minecraft:cold`）、`fox_snow`（`Type: snow`）、猫 10 色与狼 8 色（`variant` 为 `minecraft:<键名>`）。
+  - 整数枚举：`axolotl_wild/gold/cyan/blue`（`Variant: 1~4`）、羊 15 色（`Color: 1~15`）、马 6 色（`Variant: 1~6`，低 8 位毛色、高 8 位花纹）、鹦鹉 4 色（`Variant: 1~4`）、兔子 6 型（`RabbitType: 1~5, 99`）、羊驼与商队羊驼各 3 色（`Variant: 1~3`）、潜影贝 16 色（`Color: 0~15`）。
+  - 复合标签与布尔：`panda_brown/weak`（`MainGene`/`HiddenGene` 均为 `brown`/`weak`）、`goat_screaming`（`IsScreamingGoat: true`）、`goat_hornless`（`HasLeftHorn`/`HasRightHorn: false`）、`mooshroom_brown`（`Type: brown`）、村民与僵尸村民各 9 种（`VillagerData` 的 `type` 群系 5 种与 `profession` 职业 4 种，省略 `level` 以匹配任意等级）。
+  - 热带鱼 11 种花纹：`Variant` 为位编码 `patternId | 白身(0)<<16 | 红纹(14)<<24`，只让图案不同。
+  - `creeper_charged.json`（闪电苦力怕，`powered: true`，技能威力 6.0）仍走 `EXTRA_DEFINITIONS` 单独配置技能。
 
 ## 兼容其他模组与数据包
 

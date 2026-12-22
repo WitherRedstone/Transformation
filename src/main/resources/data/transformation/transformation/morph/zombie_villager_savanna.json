@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:zombie_villager",
+  "name": "transformation.morph.zombie_villager_savanna",
+  "name_color": "#7E5638",
+  "category": "monster",
+  "xp_levels": 1,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:savanna",
+      "profession": "minecraft:none"
+    }
+  }
+}

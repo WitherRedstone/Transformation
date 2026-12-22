@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:wolf",
+  "name": "transformation.morph.wolf_rusty",
+  "name_color": "#A2643C",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "variant": "minecraft:rusty"
+  }
+}

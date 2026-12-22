@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:llama",
+  "name": "transformation.morph.llama",
   "category": "animal",
   "xp_points": 100,
   "ability": {

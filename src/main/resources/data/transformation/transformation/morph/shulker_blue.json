@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:shulker",
+  "name": "transformation.morph.shulker_blue",
+  "name_color": "#3F5FC4",
+  "category": "monster",
+  "xp_levels": 1,
+  "variant": {
+    "Color": 11
+  }
+}

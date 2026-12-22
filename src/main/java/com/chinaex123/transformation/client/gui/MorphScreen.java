@@ -133,6 +133,19 @@ public class MorphScreen extends Screen {
     /** 当前页签与分类下待渲染的卡片条目。 */
     private final List<CardEntry> entries = new ArrayList<>();
 
+    /** 正在选择变体的实体类型，null 表示主列表；非 null 时卡片网格列出该实体的全部形变。 */
+    @Nullable
+    private EntityType<?> variantOf;
+
+    /** 进入变体选择前的滚动行，返回主列表时恢复。 */
+    private int variantReturnScroll;
+
+    /** 最近一次主列表统计，变体选择界面沿用，避免按钮计数在子界面里跳动。 */
+    private int lastAnimalCount;
+    private int lastMonsterCount;
+    private int lastBossCount;
+    private int lastFavoriteCount;
+
     private MorphTab tab = MorphTab.MORPH;
     private SideTab side = SideTab.ANIMAL;
     private int scrollRow;
@@ -154,6 +167,9 @@ public class MorphScreen extends Screen {
     private TexturedButton monsterButton;
     private TexturedButton bossButton;
     private TexturedButton favoriteButton;
+
+    /** 变体选择界面的返回按钮，只在进入变体子界面时显示。 */
+    private TexturedButton backButton;
 
     /**
      * 创建形变与图鉴界面。
@@ -213,6 +229,13 @@ public class MorphScreen extends Screen {
                 this.panelLeft + CLOSE_X, this.panelTop + CLOSE_Y, GuiTextures.CLOSE_SIZE, GuiTextures.CLOSE_SIZE,
                 GuiTextures.CLOSE_NORMAL, GuiTextures.CLOSE_HOVER, null, Component.empty())
                 .onClick((button, mouseButton) -> this.onClose()));
+
+        this.backButton = this.addRenderableWidget(new TexturedButton(
+                this.panelLeft + 8, this.panelTop + TAB_Y, GuiTextures.TAB_W, GuiTextures.TAB_H,
+                GuiTextures.TAB_NORMAL, GuiTextures.TAB_HOVER, null,
+                Component.translatable("transformation.gui.back"))
+                .onClick((button, mouseButton) -> this.exitVariantSelection()));
+        this.backButton.visible = false;
 
         this.animalButton = this.addRenderableWidget(this.createSideButton(SideTab.ANIMAL, 0));
         this.monsterButton = this.addRenderableWidget(this.createSideButton(SideTab.MONSTER, 1));
@@ -274,8 +297,9 @@ public class MorphScreen extends Screen {
         }
         PlayerMorphData data = MorphApi.data(this.minecraft.player);
         int definitionCount = MorphRegistry.registry(this.minecraft.level.registryAccess()).map(registry -> registry.size()).orElse(0);
+        String variantKey = this.variantOf == null ? "" : BuiltInRegistries.ENTITY_TYPE.getKey(this.variantOf).toString();
         return this.tab + "|" + this.side + "|" + definitionCount + "|" + MorphConfig.REQUIRE_KILL_TO_UNLOCK.get()
-                + "|" + data.currentMorph() + "|" + data.unlocked() + "|" + data.favorites();
+                + "|" + data.currentMorph() + "|" + data.unlocked() + "|" + data.favorites() + "|" + variantKey;
     }
 
     /**
@@ -349,27 +373,61 @@ public class MorphScreen extends Screen {
         RegistryAccess access = this.minecraft.level.registryAccess();
         PlayerMorphData data = MorphApi.data(player);
         boolean requireKill = MorphConfig.REQUIRE_KILL_TO_UNLOCK.get();
+        // 创造模式只在图鉴页解锁未收录形变；形变页保持和生存模式一样，只显示已收录的
+        boolean creativeBestiary = player.isCreative() && this.tab == MorphTab.BESTIARY;
+
+        // 变体子界面：列出同一实体的全部形变，计数沿用主列表，避免切换时按钮数字跳动
+        if (this.variantOf != null) {
+            List<Map.Entry<ResourceLocation, MorphDefinition>> defs = this.defsByEntity.get(this.variantOf);
+            if (defs != null) {
+                for (Map.Entry<ResourceLocation, MorphDefinition> entry : defs) {
+                    ResourceLocation morphId = entry.getKey();
+                    MorphDefinition definition = entry.getValue();
+                    LivingEntity preview = this.previewFor(morphId, this.variantOf, definition);
+                    if (preview == null) {
+                        continue;
+                    }
+                    boolean collected = !requireKill || data.isUnlocked(morphId);
+                    boolean unlocked = collected || creativeBestiary;
+                    boolean favorite = collected && data.isFavorite(morphId);
+                    boolean current = unlocked && data.currentMorph().map(morphId::equals).orElse(false);
+                    this.entries.add(new CardEntry(morphId, definition, this.variantOf, preview,
+                            definition.displayName(this.variantOf), unlocked, collected, favorite, current));
+                }
+            }
+            this.scrollRow = Mth.clamp(this.scrollRow, 0, this.maxScrollRow());
+            if (this.maxScrollRow() <= 0) {
+                this.draggingScrollbar = false;
+            }
+            this.updateButtonStates(this.lastAnimalCount, this.lastMonsterCount, this.lastBossCount, this.lastFavoriteCount);
+            return;
+        }
 
         int unlockedAnimals = 0;
         int unlockedMonsters = 0;
         int unlockedBosses = 0;
         int favoriteCount = 0;
 
-        if (this.tab == MorphTab.MORPH) {
-            for (Map.Entry<ResourceLocation, MorphDefinition> entry : MorphRegistry.entries(access)) {
-                ResourceLocation id = entry.getKey();
-                MorphDefinition definition = entry.getValue();
-                EntityType<?> type = definition.entityType();
-                if (type == null) {
+        // 主列表按实体类型聚合：同一实体不论有多少形变都只显示一张基础形态卡，
+        // 点击后进入变体选择子界面。计数也按实体去重，和卡片数量一致。
+        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            if (type == EntityType.PLAYER) {
+                continue;
+            }
+            List<Map.Entry<ResourceLocation, MorphDefinition>> defs = this.defsByEntity.get(type);
+            if (defs == null) {
+                defs = List.of();
+            }
+            if (defs.isEmpty()) {
+                // 图鉴页仍展示没有形变定义的可预览生物；形变页只列已收录形变，跳过
+                if (this.tab == MorphTab.MORPH || type.getCategory() == MobCategory.MISC) {
                     continue;
                 }
-                if (requireKill && !data.isUnlocked(id)) {
+                LivingEntity preview = this.previewFor(null, type, null);
+                if (preview == null) {
                     continue;
                 }
-                LivingEntity preview = this.previewFor(id, type, definition);
-                MorphCategory category = MorphApi.categoryOf(definition, preview);
-                boolean favorite = data.isFavorite(id);
-                boolean current = data.currentMorph().map(id::equals).orElse(false);
+                MorphCategory category = MorphApi.defaultCategory(preview);
                 if (category == MorphCategory.ANIMAL) {
                     unlockedAnimals++;
                 } else if (category == MorphCategory.BOSS) {
@@ -377,90 +435,70 @@ public class MorphScreen extends Screen {
                 } else {
                     unlockedMonsters++;
                 }
-                if (favorite) {
-                    favoriteCount++;
-                }
-                if (this.side == SideTab.FAVORITES) {
-                    if (!favorite) {
-                        continue;
-                    }
-                } else if (!this.side.matches(category)) {
+                if (this.side == SideTab.FAVORITES || !this.side.matches(category)) {
                     continue;
                 }
-                this.entries.add(new CardEntry(id, definition, type, preview, definition.displayName(type), true, true, favorite, current));
+                ResourceLocation cardId = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+                this.entries.add(new CardEntry(cardId, null, type, preview, type.getDescription(), false, false, false, false));
+                continue;
             }
-        } else {
-            for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
-                if (type == EntityType.PLAYER) {
-                    continue;
-                }
-                List<Map.Entry<ResourceLocation, MorphDefinition>> defs = this.defsByEntity.get(type);
-                if (defs == null) {
-                    defs = List.of();
-                }
-                if (type.getCategory() == MobCategory.MISC && defs.isEmpty()) {
-                    continue;
-                }
-                if (defs.isEmpty()) {
-                    LivingEntity preview = this.previewFor(null, type, null);
-                    if (preview == null) {
-                        continue;
-                    }
-                    MorphCategory category = MorphApi.defaultCategory(preview);
-                    if (category == MorphCategory.ANIMAL) {
-                        unlockedAnimals++;
-                    } else if (category == MorphCategory.BOSS) {
-                        unlockedBosses++;
-                    } else {
-                        unlockedMonsters++;
-                    }
-                    if (this.side != SideTab.FAVORITES && !this.side.matches(category)) {
-                        continue;
-                    }
-                    if (this.side == SideTab.FAVORITES) {
-                        continue;
-                    }
-                    ResourceLocation cardId = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-                    this.entries.add(new CardEntry(cardId, null, type, preview, type.getDescription(), false, false, false, false));
-                    continue;
-                }
-                for (Map.Entry<ResourceLocation, MorphDefinition> entry : defs) {
-                    ResourceLocation morphId = entry.getKey();
-                    MorphDefinition definition = entry.getValue();
-                    LivingEntity preview = this.previewFor(morphId, type, definition);
-                    if (preview == null) {
-                        continue;
-                    }
-                    boolean collected = !requireKill || data.isUnlocked(morphId);
-                    boolean unlocked = collected || player.isCreative();
-                    MorphCategory category = MorphApi.categoryOf(definition, preview);
-                    if (category == MorphCategory.ANIMAL) {
-                        unlockedAnimals++;
-                    } else if (category == MorphCategory.BOSS) {
-                        unlockedBosses++;
-                    } else {
-                        unlockedMonsters++;
-                    }
-                    boolean favorite = collected && data.isFavorite(morphId);
-                    if (favorite) {
-                        favoriteCount++;
-                    }
-                    if (this.side != SideTab.FAVORITES && !this.side.matches(category)) {
-                        continue;
-                    }
-                    if (this.side == SideTab.FAVORITES && !favorite) {
-                        continue;
-                    }
-                    boolean current = unlocked && data.currentMorph().map(morphId::equals).orElse(false);
-                    this.entries.add(new CardEntry(morphId, definition, type, preview, definition.displayName(type), unlocked, collected, favorite, current));
-                }
+
+            Map.Entry<ResourceLocation, MorphDefinition> base = defs.getFirst();
+            ResourceLocation morphId = base.getKey();
+            MorphDefinition definition = base.getValue();
+            LivingEntity preview = this.previewFor(morphId, type, definition);
+            if (preview == null) {
+                continue;
             }
+            boolean anyUnlocked = false;
+            boolean anyCollected = false;
+            boolean anyFavorite = false;
+            boolean anyCurrent = false;
+            for (Map.Entry<ResourceLocation, MorphDefinition> candidate : defs) {
+                ResourceLocation id = candidate.getKey();
+                boolean collected = !requireKill || data.isUnlocked(id);
+                boolean unlocked = collected || creativeBestiary;
+                anyUnlocked |= unlocked;
+                anyCollected |= collected;
+                anyFavorite |= collected && data.isFavorite(id);
+                anyCurrent |= unlocked && data.currentMorph().map(id::equals).orElse(false);
+            }
+            if (this.tab == MorphTab.MORPH && !anyUnlocked) {
+                continue;
+            }
+            MorphCategory category = MorphApi.categoryOf(definition, preview);
+            if (category == MorphCategory.ANIMAL) {
+                unlockedAnimals++;
+            } else if (category == MorphCategory.BOSS) {
+                unlockedBosses++;
+            } else {
+                unlockedMonsters++;
+            }
+            if (anyFavorite) {
+                favoriteCount++;
+            }
+            boolean favorite = this.tab == MorphTab.MORPH ? anyFavorite : anyCollected && anyFavorite;
+            if (this.side == SideTab.FAVORITES) {
+                if (!favorite) {
+                    continue;
+                }
+            } else if (!this.side.matches(category)) {
+                continue;
+            }
+            boolean unlocked = this.tab == MorphTab.MORPH || anyUnlocked;
+            boolean collected = this.tab == MorphTab.MORPH || anyCollected;
+            this.entries.add(new CardEntry(morphId, definition, type, preview,
+                    definition.displayName(type), unlocked, collected, favorite, anyCurrent));
         }
 
         this.scrollRow = Mth.clamp(this.scrollRow, 0, this.maxScrollRow());
         if (this.maxScrollRow() <= 0) {
             this.draggingScrollbar = false;
         }
+        this.lastAnimalCount = unlockedAnimals;
+        this.lastMonsterCount = unlockedMonsters;
+        this.lastBossCount = unlockedBosses;
+        this.lastFavoriteCount = favoriteCount;
         this.updateButtonStates(unlockedAnimals, unlockedMonsters, unlockedBosses, favoriteCount);
         this.rememberState();
     }
@@ -495,6 +533,44 @@ public class MorphScreen extends Screen {
     }
 
     /**
+     * 进入某个生物的变体选择子界面。
+     * <p>
+     * 只有该实体类型确实存在多个形变定义时才进入；记录进入前的滚动位置，
+     * 返回时恢复，子界面里的计数沿用主列表统计，不重复累加。
+     *
+     * @param type 要选择变体的实体类型
+     */
+    private void enterVariantSelection(EntityType<?> type) {
+        List<Map.Entry<ResourceLocation, MorphDefinition>> defs = this.defsByEntity.get(type);
+        if (defs == null || defs.size() <= 1) {
+            return;
+        }
+        this.variantOf = type;
+        this.variantReturnScroll = this.scrollRow;
+        this.scrollRow = 0;
+        this.backButton.visible = true;
+        this.stateSignature = this.computeStateSignature();
+        this.rebuildEntries();
+        this.playClickSound(1.0F);
+    }
+
+    /**
+     * 退出变体选择子界面，回到之前的主列表位置。
+     */
+    private void exitVariantSelection() {
+        if (this.variantOf == null) {
+            return;
+        }
+        this.variantOf = null;
+        this.scrollRow = this.variantReturnScroll;
+        if (this.backButton != null) {
+            this.backButton.visible = false;
+        }
+        this.stateSignature = this.computeStateSignature();
+        this.rebuildEntries();
+    }
+
+    /**
      * 切换顶部页签。
      * <p>
      * 切到图鉴页时若停留在收藏分类则回退到生物，并重置滚动位置。
@@ -502,6 +578,7 @@ public class MorphScreen extends Screen {
      * @param newTab 目标页签
      */
     private void switchTab(MorphTab newTab) {
+        this.exitVariantSelection();
         if (this.tab == newTab) {
             return;
         }
@@ -523,6 +600,7 @@ public class MorphScreen extends Screen {
      * @param newSide 目标分类
      */
     private void switchSide(SideTab newSide) {
+        this.exitVariantSelection();
         if (this.side == newSide || (newSide == SideTab.FAVORITES && this.tab != MorphTab.MORPH)) {
             return;
         }
@@ -559,8 +637,6 @@ public class MorphScreen extends Screen {
     private int cardRowStep() {
         return GuiTextures.CARD_H + GuiTextures.CARD_GAP;
     }
-
-    // 渲染
 
     /**
      * 渲染整个界面。
@@ -898,8 +974,6 @@ public class MorphScreen extends Screen {
         graphics.blit(GuiTextures.SCROLL_THUMB, x, y + cap + middle, texW, bottomCap, 0.0F, texH - bottomCap, texW, bottomCap, texW, texH);
     }
 
-    // 提示框
-
     /**
      * 解析主动技能的展示说明。
      * <p>
@@ -1027,6 +1101,10 @@ public class MorphScreen extends Screen {
             }
         }
         EntityType<?> type = definition.entityType();
+        // 变体是数据结构本身决定的：同一实体在主列表有多份定义时，点卡会先进入变体选择界面。
+        // 变体子界面里每张卡就是具体形态，不再重复提示"拥有变体"。
+        boolean hasVariants = this.variantOf == null && type != null
+                && this.defsByEntity.getOrDefault(type, List.of()).size() > 1;
         // 技能提示同时认 JSON 的 ability 与 has_ability 标签，新增形变只加标签也能显示
         boolean hasAbility = MorphAbilities.has(definition) || MorphTraits.hasAbilityHint(type);
         boolean hasExtraAction = MorphTraits.hasExtraActionHint(type);
@@ -1067,6 +1145,15 @@ public class MorphScreen extends Screen {
                             describeEntries(Component.translatable(actionKey)), ChatFormatting.YELLOW);
                 }
             }
+            if (hasVariants) {
+                // 列出该实体全部形变的名字，基础形态在前、变体按 id 升序，与变体子界面顺序一致
+                List<Component> variants = new ArrayList<>();
+                for (Map.Entry<ResourceLocation, MorphDefinition> def : this.defsByEntity.get(type)) {
+                    variants.add(def.getValue().displayName(type));
+                }
+                appendDetailGroup(lines, "transformation.tooltip.variant_detail",
+                        "transformation.tooltip.variant_header", variants, ChatFormatting.AQUA);
+            }
         } else {
             if (hasAbility) {
                 lines.add(Component.translatable("transformation.tooltip.ability").withStyle(ChatFormatting.AQUA));
@@ -1077,8 +1164,12 @@ public class MorphScreen extends Screen {
             if (hasExtraAction) {
                 lines.add(Component.translatable("transformation.tooltip.extra_action").withStyle(ChatFormatting.AQUA));
             }
+            if (hasVariants) {
+                lines.add(Component.translatable("transformation.tooltip.variant_hint").withStyle(ChatFormatting.AQUA));
+            }
         }
-        boolean showDetailHint = !shiftDown && (hasAbility || !passiveEntries.isEmpty() || hasExtraAction);
+        boolean showDetailHint = !shiftDown
+                && (hasAbility || !passiveEntries.isEmpty() || hasExtraAction || hasVariants);
         if (!entry.unlocked()) {
             lines.add(Component.translatable("transformation.tooltip.locked").withStyle(ChatFormatting.DARK_GRAY));
             if (showDetailHint) {
@@ -1107,7 +1198,10 @@ public class MorphScreen extends Screen {
             }
         }
 
-        if (entry.current()) {
+        if (hasVariants) {
+            // 主列表里带变体的卡点击后进变体选择，不是直接形变
+            lines.add(Component.translatable("transformation.tooltip.hint_variants").withStyle(ChatFormatting.DARK_GRAY));
+        } else if (entry.current()) {
             lines.add(Component.translatable("transformation.tooltip.hint_cancel").withStyle(ChatFormatting.DARK_GRAY));
         } else {
             lines.add(Component.translatable("transformation.tooltip.hint_morph").withStyle(ChatFormatting.DARK_GRAY));
@@ -1181,6 +1275,14 @@ public class MorphScreen extends Screen {
             return false;
         }
         if (button == 0) {
+            // 主列表里点带变体的生物卡先进入变体选择，子界面里再点才是真正形变
+            if (this.variantOf == null) {
+                List<Map.Entry<ResourceLocation, MorphDefinition>> defs = this.defsByEntity.get(entry.entityType());
+                if (defs != null && defs.size() > 1) {
+                    this.enterVariantSelection(entry.entityType());
+                    return true;
+                }
+            }
             // 左键切换成该形变，当前形态则取消形变
             PacketDistributor.sendToServer(new C2STransformPayload(entry.morphId()));
             this.playClickSound(1.0F);
@@ -1244,6 +1346,11 @@ public class MorphScreen extends Screen {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (MorphKeys.OPEN_GUI.matches(keyCode, scanCode)) {
             this.onClose();
+            return true;
+        }
+        // 变体子界面里 Esc 先返回主列表，而不是直接关闭界面
+        if (this.variantOf != null && keyCode == 256) {
+            this.exitVariantSelection();
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);

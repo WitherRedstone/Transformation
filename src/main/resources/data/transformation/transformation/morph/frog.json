@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:frog",
+  "name": "transformation.morph.frog",
   "category": "animal",
   "xp_points": 100
 }

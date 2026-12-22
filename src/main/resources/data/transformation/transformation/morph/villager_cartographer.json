@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:villager",
+  "name": "transformation.morph.villager_cartographer",
+  "name_color": "#6A9A8A",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:plains",
+      "profession": "minecraft:cartographer"
+    }
+  }
+}

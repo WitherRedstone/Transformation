@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:tropical_fish",
+  "name": "transformation.morph.tropical_fish_brinely",
+  "name_color": "#6FA8D2",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "Variant": 234882048
+  },
+  "water_breathing_link": true
+}

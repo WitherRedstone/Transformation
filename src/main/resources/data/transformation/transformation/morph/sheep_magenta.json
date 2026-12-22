@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:sheep",
+  "name": "transformation.morph.sheep_magenta",
+  "name_color": "#C74EBD",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "Color": 2
+  }
+}

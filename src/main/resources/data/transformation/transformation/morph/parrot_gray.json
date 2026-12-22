@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:parrot",
+  "name": "transformation.morph.parrot_gray",
+  "name_color": "#909090",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "Variant": 4
+  }
+}

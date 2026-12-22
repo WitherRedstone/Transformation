@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:villager",
+  "name": "transformation.morph.villager",
   "category": "animal",
   "xp_points": 100
 }

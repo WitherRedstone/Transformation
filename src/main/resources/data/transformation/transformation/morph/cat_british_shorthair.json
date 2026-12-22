@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:cat",
+  "name": "transformation.morph.cat_british_shorthair",
+  "name_color": "#8D9AA5",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "variant": "minecraft:british_shorthair"
+  }
+}

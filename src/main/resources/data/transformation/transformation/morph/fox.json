@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:fox",
+  "name": "transformation.morph.fox",
   "category": "animal",
   "xp_points": 100
 }

@@ -1,0 +1,15 @@
+{
+  "entity": "minecraft:llama",
+  "name": "transformation.morph.llama_white",
+  "name_color": "#F2F2F2",
+  "category": "animal",
+  "xp_points": 100,
+  "ability": {
+    "type": "llama_spit",
+    "description": "transformation.ability.desc.llama_spit",
+    "cooldown_ticks": 40
+  },
+  "variant": {
+    "Variant": 1
+  }
+}

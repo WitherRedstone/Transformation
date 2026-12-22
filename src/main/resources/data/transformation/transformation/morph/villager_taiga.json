@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:villager",
+  "name": "transformation.morph.villager_taiga",
+  "name_color": "#7A9A7A",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:taiga",
+      "profession": "minecraft:none"
+    }
+  }
+}

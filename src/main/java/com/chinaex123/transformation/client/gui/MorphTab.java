@@ -13,7 +13,7 @@ public enum MorphTab {
     /** 形变页，只显示已收录的形变，可直接切换形态。 */
     MORPH("transformation.tab.morph"),
 
-    /** 图鉴页，显示游戏内所有生物，未收录的显示为剪影。 */
+    /** 图鉴页，显示游戏内所有生物，未收录的显示为剪影；创造模式可直接形变。 */
     BESTIARY("transformation.tab.bestiary");
 
     private final String translationKey;

@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:cat",
+  "name": "transformation.morph.cat_persian",
+  "name_color": "#E8DFD0",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "variant": "minecraft:persian"
+  }
+}

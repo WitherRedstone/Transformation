@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:zombie_villager",
+  "name": "transformation.morph.zombie_villager_farmer",
+  "name_color": "#8A7640",
+  "category": "monster",
+  "xp_levels": 1,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:plains",
+      "profession": "minecraft:farmer"
+    }
+  }
+}

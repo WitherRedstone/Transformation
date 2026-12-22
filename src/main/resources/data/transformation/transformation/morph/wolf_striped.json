@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:wolf",
+  "name": "transformation.morph.wolf_striped",
+  "name_color": "#8C8272",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "variant": "minecraft:striped"
+  }
+}

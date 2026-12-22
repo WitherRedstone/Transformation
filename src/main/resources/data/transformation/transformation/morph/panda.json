@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:panda",
+  "name": "transformation.morph.panda",
   "category": "animal",
   "xp_points": 100
 }

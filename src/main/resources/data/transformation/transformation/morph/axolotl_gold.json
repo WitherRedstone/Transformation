@@ -1,0 +1,30 @@
+{
+  "entity": "minecraft:axolotl",
+  "name": "transformation.morph.axolotl_gold",
+  "name_color": "#E8C85A",
+  "category": "animal",
+  "xp_points": 100,
+  "ability": {
+    "type": "apply_effects",
+    "description": "transformation.ability.desc.axolotl_water_breathing",
+    "cooldown_ticks": 1400,
+    "params": {
+      "target": "self"
+    },
+    "effects": [
+      {
+        "effect": "minecraft:water_breathing",
+        "duration": 1200,
+        "amplifier": 0
+      }
+    ]
+  },
+  "passive": "transformation.passive.axolotl_land",
+  "attributes": {
+    "swim_speed": 3.0
+  },
+  "variant": {
+    "Variant": 2
+  },
+  "water_breathing_link": true
+}

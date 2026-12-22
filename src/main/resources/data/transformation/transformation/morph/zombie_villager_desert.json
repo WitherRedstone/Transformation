@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:zombie_villager",
+  "name": "transformation.morph.zombie_villager_desert",
+  "name_color": "#9A8250",
+  "category": "monster",
+  "xp_levels": 1,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:desert",
+      "profession": "minecraft:none"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "entity": "minecraft:creeper",
-  "name": "自爆虫",
+  "name": "transformation.morph.creeper",
   "name_color": "#7CFC8A",
   "category": "monster",
   "xp_levels": 1,

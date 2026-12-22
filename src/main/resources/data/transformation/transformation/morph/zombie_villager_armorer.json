@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:zombie_villager",
+  "name": "transformation.morph.zombie_villager_armorer",
+  "name_color": "#62626E",
+  "category": "monster",
+  "xp_levels": 1,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:plains",
+      "profession": "minecraft:armorer"
+    }
+  }
+}

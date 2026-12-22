@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:wolf",
+  "name": "transformation.morph.wolf_snowy",
+  "name_color": "#E6EEF5",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "variant": "minecraft:snowy"
+  }
+}

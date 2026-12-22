@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:horse",
+  "name": "transformation.morph.horse_chestnut",
+  "name_color": "#8B4A2B",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "Variant": 2
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:villager",
+  "name": "transformation.morph.villager_librarian",
+  "name_color": "#5A6FA8",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:plains",
+      "profession": "minecraft:librarian"
+    }
+  }
+}

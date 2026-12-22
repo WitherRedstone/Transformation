@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:panda",
+  "name": "transformation.morph.panda_brown",
+  "name_color": "#8B7355",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "MainGene": "brown",
+    "HiddenGene": "brown"
+  }
+}

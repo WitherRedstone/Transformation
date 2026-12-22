@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:cat",
+  "name": "transformation.morph.cat_ragdoll",
+  "name_color": "#C9B8A8",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "variant": "minecraft:ragdoll"
+  }
+}

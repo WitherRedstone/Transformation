@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:villager",
+  "name": "transformation.morph.villager_farmer",
+  "name_color": "#C8A050",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:plains",
+      "profession": "minecraft:farmer"
+    }
+  }
+}

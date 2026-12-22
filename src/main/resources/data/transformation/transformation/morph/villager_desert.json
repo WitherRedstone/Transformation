@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:villager",
+  "name": "transformation.morph.villager_desert",
+  "name_color": "#D9B86A",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:desert",
+      "profession": "minecraft:none"
+    }
+  }
+}

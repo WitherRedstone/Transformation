@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:villager",
+  "name": "transformation.morph.villager_snowy",
+  "name_color": "#D8E4EC",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:snowy",
+      "profession": "minecraft:none"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:mooshroom",
+  "name": "transformation.morph.mooshroom_brown",
+  "name_color": "#8B5A3C",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "Type": "brown"
+  }
+}

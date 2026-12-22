@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:wolf",
+  "name": "transformation.morph.wolf_spotted",
+  "name_color": "#B9B0A0",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "variant": "minecraft:spotted"
+  }
+}

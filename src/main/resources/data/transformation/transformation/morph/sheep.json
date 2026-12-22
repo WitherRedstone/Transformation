@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:sheep",
+  "name": "transformation.morph.sheep",
   "category": "animal",
   "xp_points": 100
 }

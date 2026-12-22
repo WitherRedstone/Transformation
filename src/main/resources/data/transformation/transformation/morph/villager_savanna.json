@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:villager",
+  "name": "transformation.morph.villager_savanna",
+  "name_color": "#B87A4A",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:savanna",
+      "profession": "minecraft:none"
+    }
+  }
+}

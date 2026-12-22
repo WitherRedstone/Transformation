@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:villager",
+  "name": "transformation.morph.villager_swamp",
+  "name_color": "#7A8A6A",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:swamp",
+      "profession": "minecraft:none"
+    }
+  }
+}

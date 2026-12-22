@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:frog",
+  "name": "transformation.morph.frog_warm",
+  "name_color": "#D96B4A",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "variant": "minecraft:warm"
+  }
+}

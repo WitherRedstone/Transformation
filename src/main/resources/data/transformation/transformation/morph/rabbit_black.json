@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:rabbit",
+  "name": "transformation.morph.rabbit_black",
+  "name_color": "#2A2A2A",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "RabbitType": 2
+  }
+}

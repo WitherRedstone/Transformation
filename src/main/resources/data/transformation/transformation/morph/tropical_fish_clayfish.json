@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:tropical_fish",
+  "name": "transformation.morph.tropical_fish_clayfish",
+  "name_color": "#B8B8B8",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "Variant": 234882305
+  },
+  "water_breathing_link": true
+}

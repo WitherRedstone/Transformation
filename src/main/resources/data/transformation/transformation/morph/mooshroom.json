@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:mooshroom",
+  "name": "transformation.morph.mooshroom",
   "category": "animal",
   "xp_points": 100
 }

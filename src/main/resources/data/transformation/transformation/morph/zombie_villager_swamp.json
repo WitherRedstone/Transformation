@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:zombie_villager",
+  "name": "transformation.morph.zombie_villager_swamp",
+  "name_color": "#54644A",
+  "category": "monster",
+  "xp_levels": 1,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:swamp",
+      "profession": "minecraft:none"
+    }
+  }
+}

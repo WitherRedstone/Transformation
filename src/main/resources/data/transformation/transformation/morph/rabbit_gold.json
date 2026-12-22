@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:rabbit",
+  "name": "transformation.morph.rabbit_gold",
+  "name_color": "#E8C85A",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "RabbitType": 4
+  }
+}

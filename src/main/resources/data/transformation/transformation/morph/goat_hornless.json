@@ -1,0 +1,11 @@
+{
+  "entity": "minecraft:goat",
+  "name": "transformation.morph.goat_hornless",
+  "name_color": "#C8C0B0",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "HasLeftHorn": false,
+    "HasRightHorn": false
+  }
+}

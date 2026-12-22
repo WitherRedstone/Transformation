@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:axolotl",
+  "name": "transformation.morph.axolotl",
   "category": "animal",
   "xp_points": 100,
   "ability": {

@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:cat",
+  "name": "transformation.morph.cat",
   "category": "animal",
   "xp_points": 100
 }

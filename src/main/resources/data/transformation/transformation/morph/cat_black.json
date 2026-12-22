@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:cat",
+  "name": "transformation.morph.cat_black",
+  "name_color": "#3A3A3A",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "variant": "minecraft:black"
+  }
+}

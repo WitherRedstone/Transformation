@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:cat",
+  "name": "transformation.morph.cat_siamese",
+  "name_color": "#D8C8A8",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "variant": "minecraft:siamese"
+  }
+}

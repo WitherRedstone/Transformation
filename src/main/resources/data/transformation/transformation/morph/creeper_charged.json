@@ -1,6 +1,6 @@
 {
   "entity": "minecraft:creeper",
-  "name": "闪电苦力怕",
+  "name": "transformation.morph.creeper_charged",
   "name_color": "#55FFFF",
   "category": "monster",
   "xp_levels": 1,

@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:goat",
+  "name": "transformation.morph.goat_screaming",
+  "name_color": "#E8C85A",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "IsScreamingGoat": true
+  }
+}

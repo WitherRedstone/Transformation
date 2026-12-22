@@ -1,0 +1,10 @@
+{
+  "entity": "minecraft:horse",
+  "name": "transformation.morph.horse_gray",
+  "name_color": "#8A8A8A",
+  "category": "animal",
+  "xp_points": 100,
+  "variant": {
+    "Variant": 5
+  }
+}

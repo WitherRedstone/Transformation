@@ -1,0 +1,13 @@
+{
+  "entity": "minecraft:zombie_villager",
+  "name": "transformation.morph.zombie_villager_snowy",
+  "name_color": "#9CAEB8",
+  "category": "monster",
+  "xp_levels": 1,
+  "variant": {
+    "VillagerData": {
+      "type": "minecraft:snowy",
+      "profession": "minecraft:none"
+    }
+  }
+}
