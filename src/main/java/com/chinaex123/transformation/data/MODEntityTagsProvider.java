@@ -90,8 +90,8 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
     private static final List<EntityType<?>> HAS_ABILITY = List.of(
             EntityType.ARMADILLO, EntityType.AXOLOTL, EntityType.BLAZE, EntityType.CHICKEN, EntityType.COW,
             EntityType.CREEPER, EntityType.DOLPHIN, EntityType.ENDERMAN, EntityType.ENDERMITE, EntityType.EVOKER,
-            EntityType.GHAST, EntityType.LLAMA, EntityType.SNOW_GOLEM, EntityType.TRADER_LLAMA,
-            EntityType.WARDEN, EntityType.WITCH);
+            EntityType.GHAST, EntityType.GOAT, EntityType.LLAMA, EntityType.MOOSHROOM, EntityType.SNOW_GOLEM,
+            EntityType.TRADER_LLAMA, EntityType.WARDEN, EntityType.WITCH);
 
     public MODEntityTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookup,
                                  ExistingFileHelper existingFileHelper) {

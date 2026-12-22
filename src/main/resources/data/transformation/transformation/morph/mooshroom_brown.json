@@ -4,6 +4,14 @@
   "name_color": "#8B5A3C",
   "category": "animal",
   "xp_points": 100,
+  "ability": {
+    "type": "mooshroom_stew",
+    "description": "transformation.ability.desc.mooshroom_stew",
+    "cooldown_ticks": 100,
+    "params": {
+      "hunger_ticks": 200
+    }
+  },
   "variant": {
     "Type": "brown"
   }

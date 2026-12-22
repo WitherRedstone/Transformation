@@ -2,5 +2,10 @@
   "entity": "minecraft:goat",
   "name": "transformation.morph.goat",
   "category": "animal",
-  "xp_points": 100
+  "xp_points": 100,
+  "ability": {
+    "type": "goat_charge",
+    "description": "transformation.ability.desc.goat_charge",
+    "cooldown_ticks": 200
+  }
 }

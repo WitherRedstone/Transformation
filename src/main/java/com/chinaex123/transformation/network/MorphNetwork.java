@@ -27,6 +27,7 @@ public final class MorphNetwork {
         registrar.playToServer(C2SFavoritePayload.TYPE, C2SFavoritePayload.STREAM_CODEC, MorphNetwork::handleFavorite);
         registrar.playToServer(C2SAbilityPayload.TYPE, C2SAbilityPayload.STREAM_CODEC, MorphNetwork::handleAbility);
         registrar.playToClient(S2CSoulAbsorbPayload.TYPE, S2CSoulAbsorbPayload.STREAM_CODEC, MorphNetwork::handleSoulAbsorb);
+        registrar.playToClient(S2CGoatStatePayload.TYPE, S2CGoatStatePayload.STREAM_CODEC, MorphNetwork::handleGoatState);
     }
 
     /**
@@ -78,7 +79,16 @@ public final class MorphNetwork {
      * @param context 网络包上下文，用于把处理排入客户端队列
      */
     private static void handleSoulAbsorb(S2CSoulAbsorbPayload payload, IPayloadContext context) {
-        // 仅在客户端执行，类加载发生在 lambda 真正被调用的那一刻，专用服务端不会碰到客户端类
         context.enqueueWork(() -> ClientPayloadHandlers.handleSoulAbsorb(payload));
+    }
+
+    /**
+     * 客户端处理山羊角数量同步包。
+     *
+     * @param payload 山羊角数量包
+     * @param context 网络包上下文
+     */
+    private static void handleGoatState(S2CGoatStatePayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ClientPayloadHandlers.handleGoatState(payload));
     }
 }

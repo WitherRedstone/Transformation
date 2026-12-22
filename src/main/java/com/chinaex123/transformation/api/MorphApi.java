@@ -409,6 +409,7 @@ public final class MorphApi {
         }
         data.setCurrentMorph(morphId);
         data.setAmbientSoundChance(0);
+        MorphAbilities.resetGoatState(player);
         sync(player);
         MorphAttributes.applyForMorph(player, definition.entityType(), definition.attributes());
         syncAirSupply(player);
@@ -433,6 +434,7 @@ public final class MorphApi {
         }
         data.setCurrentMorph(null);
         data.setAmbientSoundChance(0);
+        MorphAbilities.resetGoatState(player);
         sync(player);
         MorphAttributes.remove(player);
         syncAirSupply(player);

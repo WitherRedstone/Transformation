@@ -82,6 +82,7 @@
   "transformation.ability.desc.llama_spit": "向准星方向吐出一口口水",
   "transformation.ability.desc.sonic_boom": "向视线方向释放音爆射线并击退命中的生物",
   "transformation.ability.desc.cow_milk": "手持空铁桶时挤出一桶奶并获得短暂饥饿",
+  "transformation.ability.desc.mooshroom_stew": "获得一碗蘑菇煲，同时自身获得短暂饥饿",
   "transformation.ability.desc.damage_ray": "沿视线发射伤害射线，命中射线上所有生物并击退",
   "transformation.ability.desc.damage_area": "对自身周围一定范围内的生物造成伤害并击退（不含自己）",
   "transformation.ability.desc.apply_effects": "给自己或周围生物施加 JSON 配置的状态效果",
@@ -239,5 +240,6 @@
   "transformation.passive.frog_tongue": "潜行时伸出舌头",
   "transformation.passive.frog_light_temperate": "击杀岩浆怪时有 25% 概率掉落翠绿蛙明灯",
   "transformation.passive.frog_light_warm": "击杀岩浆怪时有 25% 概率掉落赭黄蛙明灯",
-  "transformation.passive.frog_light_cold": "击杀岩浆怪时有 25% 概率掉落珍珠蛙明灯"
+  "transformation.passive.frog_light_cold": "击杀岩浆怪时有 25% 概率掉落珍珠蛙明灯",
+  "transformation.ability.desc.goat_charge": "向前冲撞，伤害等于手持武器伤害；撞到石头，浮冰，指定矿石或原木时掉落山羊角，冷却 10 秒"
 }

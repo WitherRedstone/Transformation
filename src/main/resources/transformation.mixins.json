@@ -29,6 +29,7 @@
     "accessor.client.AllayHoldingAccessor",
     "accessor.client.BatModelAccessor",
     "accessor.client.FoxModelAccessor",
+    "accessor.client.GoatHornAccessor",
     "accessor.client.IronGolemAttackAccessor",
     "accessor.client.LivingEntityRendererInvoker"
   ],

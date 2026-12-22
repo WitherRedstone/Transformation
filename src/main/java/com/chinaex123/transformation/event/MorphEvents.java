@@ -2,6 +2,7 @@ package com.chinaex123.transformation.event;
 
 import com.chinaex123.transformation.Transformation;
 import com.chinaex123.transformation.api.*;
+import com.chinaex123.transformation.api.ability.MorphAbilities;
 import com.chinaex123.transformation.config.MorphConfig;
 import com.chinaex123.transformation.network.S2CSoulAbsorbPayload;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -72,6 +73,7 @@ public final class MorphEvents {
                     && player.getHealth() < player.getMaxHealth()) {
                 player.heal(MorphTraits.CAMEL_REGEN_AMOUNT);
             }
+            MorphAbilities.tickGoatCharge(player);
         }
     }
 
@@ -137,6 +139,7 @@ public final class MorphEvents {
      */
     private static void onServerStopped(ServerStoppedEvent event) {
         MorphSounds.clearAll();
+        MorphAbilities.clearRuntimeState();
     }
 
     /**
@@ -296,6 +299,7 @@ public final class MorphEvents {
     private static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             MorphApi.refresh(player);
+            MorphAbilities.resetGoatState(player);
         }
     }
 
@@ -307,6 +311,7 @@ public final class MorphEvents {
     private static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             MorphApi.refresh(player);
+            MorphAbilities.resetGoatState(player);
         }
     }
 }

@@ -1,12 +1,17 @@
 package com.chinaex123.transformation.api.ability;
 
 import com.chinaex123.transformation.Transformation;
+import com.chinaex123.transformation.api.MorphApi;
 import com.chinaex123.transformation.api.MorphDefinition;
+import com.chinaex123.transformation.init.MODBlockTags;
+import com.chinaex123.transformation.network.S2CGoatStatePayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -14,6 +19,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.InstrumentTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -23,26 +30,31 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.*;
+import net.minecraft.world.item.InstrumentItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
@@ -65,6 +77,31 @@ public final class MorphAbilities {
 
     /** 已经提示过的未知技能 id，避免同一份错误配置反复刷日志。 */
     private static final Set<String> WARNED_UNKNOWN_IDS = ConcurrentHashMap.newKeySet();
+
+    /** 玩家 uuid 到当前山羊冲撞状态的映射，仅服务端运行期使用。 */
+    private static final Map<UUID, GoatCharge> GOAT_CHARGES = new ConcurrentHashMap<>();
+
+    /** 玩家 uuid 到当前剩余山羊角数量的映射，仅服务端运行期使用。 */
+    private static final Map<UUID, Integer> GOAT_HORNS = new ConcurrentHashMap<>();
+
+    /** 山羊冲撞的默认持续刻数，20 刻约 1 秒。 */
+    private static final int GOAT_CHARGE_TICKS = 20;
+
+    /** 山羊冲撞的默认速度，单位为格/刻。 */
+    private static final float GOAT_CHARGE_SPEED = 1.2F;
+
+    /** 山羊冲撞的射线探测距离。 */
+    private static final double GOAT_CHARGE_REACH = 1.4D;
+
+    /** 一次冲撞的运行期状态。 */
+    private static final class GoatCharge {
+        private long until;
+        private float damage;
+        private float speed;
+        private Vec3 direction = Vec3.ZERO;
+        private final Set<UUID> hitEntities = new HashSet<>();
+        private boolean hornDropped;
+    }
 
     static {
         registerDefaults();
@@ -248,6 +285,8 @@ public final class MorphAbilities {
                         params.getFloat("damage", 10.0F), params.getDouble("knockback", 2.0D))));
         registerHandler("cow_milk", params -> new SimpleAbility(100,
                 player -> cowMilk(player, params.getInt("hunger_ticks", 200))));
+        registerHandler("mooshroom_stew", params -> new SimpleAbility(100,
+                player -> mooshroomStew(player, params.getInt("hunger_ticks", 200))));
         registerHandler("damage_ray", params -> new SimpleAbility(40,
                 player -> damageRay(player, params.getDouble("range", 15.0D), params.getFloat("damage", 8.0F),
                         params.getDouble("knockback", 0.5D), params.getBoolean("bypass_armor", false))));
@@ -260,6 +299,9 @@ public final class MorphAbilities {
                 player -> giveItem(player, params)));
         registerHandler("drop_item", params -> new SimpleAbility(200,
                 player -> dropItem(player, params)));
+        registerHandler("goat_charge", params -> new SimpleAbility(200,
+                player -> goatCharge(player, params.getInt("duration_ticks", GOAT_CHARGE_TICKS),
+                        params.getFloat("speed", GOAT_CHARGE_SPEED))));
 
         // 没有在 JSON 里写 ability 的生物按类型回退到这些默认技能
         TYPE_ABILITIES.put(EntityType.CREEPER, new SimpleAbility(200, MorphAbilities::creeperExplode));
@@ -274,6 +316,183 @@ public final class MorphAbilities {
         TYPE_ABILITIES.put(EntityType.TRADER_LLAMA, new SimpleAbility(40, MorphAbilities::llamaSpit));
         TYPE_ABILITIES.put(EntityType.WARDEN, new SimpleAbility(200, MorphAbilities::wardenSonicBoom));
         TYPE_ABILITIES.put(EntityType.COW, new SimpleAbility(100, MorphAbilities::cowMilk));
+        TYPE_ABILITIES.put(EntityType.MOOSHROOM, new SimpleAbility(100, player -> mooshroomStew(player, 200)));
+    }
+
+    /**
+     * 山羊技能：向前冲撞，伤害取手持物品的主手攻击伤害。
+     *
+     * @param player        释放技能的玩家
+     * @param durationTicks 冲撞持续刻数
+     * @param speed         冲撞速度，单位为格/刻
+     * @return 冲撞开始返回 true
+     */
+    private static boolean goatCharge(ServerPlayer player, int durationTicks, float speed) {
+        Vec3 look = player.getLookAngle();
+        Vec3 direction = new Vec3(look.x, 0.0D, look.z);
+        if (direction.lengthSqr() < 1.0E-6D) {
+            float yaw = (float) Math.toRadians(player.getYRot());
+            direction = new Vec3(Mth.sin(yaw), 0.0D, -Mth.cos(yaw));
+        }
+        GoatCharge charge = new GoatCharge();
+        charge.until = player.serverLevel().getGameTime() + Math.max(1, durationTicks);
+        charge.damage = heldAttackDamage(player);
+        charge.speed = Math.max(0.1F, speed);
+        charge.direction = direction.normalize();
+        GOAT_CHARGES.put(player.getUUID(), charge);
+        playAt(player.serverLevel(), player, isScreamingGoat(player)
+                ? SoundEvents.GOAT_SCREAMING_PREPARE_RAM : SoundEvents.GOAT_PREPARE_RAM, 1.0F, 1.0F);
+        return true;
+    }
+
+    /**
+     * 每 tick 推进山羊冲撞，检测实体命中与方块碰撞。
+     *
+     * @param player 正在冲撞的服务端玩家
+     */
+    public static void tickGoatCharge(ServerPlayer player) {
+        GoatCharge charge = GOAT_CHARGES.get(player.getUUID());
+        if (charge == null) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        if (!player.isAlive() || level.getGameTime() >= charge.until) {
+            GOAT_CHARGES.remove(player.getUUID());
+            return;
+        }
+
+        player.setDeltaMovement(charge.direction.scale(charge.speed));
+        player.hurtMarked = true;
+
+        AABB hitBox = player.getBoundingBox().expandTowards(charge.direction.scale(GOAT_CHARGE_REACH)).inflate(0.6D);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, hitBox,
+                entity -> entity != player && !charge.hitEntities.contains(entity.getUUID()))) {
+            target.hurt(player.damageSources().playerAttack(player), charge.damage);
+            charge.hitEntities.add(target.getUUID());
+        }
+
+        Vec3 eye = player.getEyePosition();
+        BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(charge.direction.scale(GOAT_CHARGE_REACH)),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            if (level.getBlockState(hit.getBlockPos()).is(MODBlockTags.GOAT_HORN_BLOCKS)) {
+                dropGoatHorn(player, charge);
+            }
+            GOAT_CHARGES.remove(player.getUUID());
+        }
+    }
+
+    /**
+     * 计算手持物品的主手攻击伤害，空手按原版基础 1 点计算。
+     *
+     * @param player 玩家
+     * @return 冲撞伤害
+     */
+    private static float heldAttackDamage(ServerPlayer player) {
+        double damage = 1.0D;
+        ItemStack stack = player.getMainHandItem();
+        if (!stack.isEmpty()) {
+            double[] bonus = {0.0D};
+            stack.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+                if (Attributes.ATTACK_DAMAGE.equals(attribute)
+                        && modifier.operation() == AttributeModifier.Operation.ADD_VALUE) {
+                    bonus[0] += modifier.amount();
+                }
+            });
+            damage += bonus[0];
+        }
+        return (float) Math.max(0.0D, damage);
+    }
+
+    /**
+     * 冲撞到指定方块时掉一只角，并同步剩余角数给客户端渲染。
+     *
+     * @param player 玩家
+     * @param charge 当前冲撞状态
+     */
+    private static void dropGoatHorn(ServerPlayer player, GoatCharge charge) {
+        if (charge.hornDropped) {
+            return;
+        }
+        charge.hornDropped = true;
+        int horns = GOAT_HORNS.getOrDefault(player.getUUID(), initialGoatHorns(player));
+        if (horns <= 0) {
+            return;
+        }
+        horns--;
+        GOAT_HORNS.put(player.getUUID(), horns);
+
+        TagKey<net.minecraft.world.item.Instrument> tag = isScreamingGoat(player)
+                ? InstrumentTags.SCREAMING_GOAT_HORNS
+                : InstrumentTags.REGULAR_GOAT_HORNS;
+        HolderSet<net.minecraft.world.item.Instrument> instruments =
+                BuiltInRegistries.INSTRUMENT.getOrCreateTag(tag);
+        ItemStack horn = InstrumentItem.create(Items.GOAT_HORN,
+                instruments.getRandomElement(RandomSource.create(player.getUUID().hashCode())).get());
+        player.spawnAtLocation(horn);
+        playAt(player.serverLevel(), player, isScreamingGoat(player)
+                ? SoundEvents.GOAT_SCREAMING_HORN_BREAK : SoundEvents.GOAT_HORN_BREAK, 1.0F, 1.0F);
+        syncGoatHorns(player, horns);
+    }
+
+    /**
+     * 按当前形变变体计算初始角数。没写角字段的变体按双角算。
+     *
+     * @param player 玩家
+     * @return 初始角数，0~2
+     */
+    private static int initialGoatHorns(ServerPlayer player) {
+        CompoundTag variant = currentVariant(player);
+        if (variant != null && (variant.contains("HasLeftHorn") || variant.contains("HasRightHorn"))) {
+            int horns = 0;
+            if (variant.getBoolean("HasLeftHorn")) {
+                horns++;
+            }
+            if (variant.getBoolean("HasRightHorn")) {
+                horns++;
+            }
+            return horns;
+        }
+        return 2;
+    }
+
+    /** 判断当前形变是否为尖叫山羊变体。 */
+    private static boolean isScreamingGoat(ServerPlayer player) {
+        CompoundTag variant = currentVariant(player);
+        return variant != null && variant.getBoolean("IsScreamingGoat");
+    }
+
+    /** 取当前形变定义的变体 NBT。 */
+    @Nullable
+    private static CompoundTag currentVariant(ServerPlayer player) {
+        return MorphApi.currentDefinition(player).map(MorphDefinition::variantTag).orElse(null);
+    }
+
+    /**
+     * 形变切换或重新登录时重置山羊冲撞与角数，并同步给客户端。
+     *
+     * @param player 玩家
+     */
+    public static void resetGoatState(ServerPlayer player) {
+        GOAT_CHARGES.remove(player.getUUID());
+        syncGoatHorns(player, initialGoatHorns(player));
+    }
+
+    /**
+     * 把指定角数同步给客户端假实体渲染。
+     *
+     * @param player 玩家
+     * @param horns  剩余角数
+     */
+    public static void syncGoatHorns(ServerPlayer player, int horns) {
+        GOAT_HORNS.put(player.getUUID(), horns);
+        PacketDistributor.sendToPlayer(player, new S2CGoatStatePayload(player.getId(), horns));
+    }
+
+    /** 服务端停止时清理运行期冲撞与角数状态。 */
+    public static void clearRuntimeState() {
+        GOAT_CHARGES.clear();
+        GOAT_HORNS.clear();
     }
 
     /**
@@ -677,6 +896,27 @@ public final class MorphAbilities {
         player.displayClientMessage(Component.translatable("transformation.ability.cow_need_bucket"), true);
         playAt(level, player, SoundEvents.COW_AMBIENT, 1.0F, 1.0F);
         return false;
+    }
+
+    /**
+     * 哞菇技能：直接得到一碗蘑菇煲（进背包，满了掉脚边），并让自身获得短暂饥饿。
+     * <p>
+     * 不再需要手持空桶或碗，按 V 键即可产出；饥饿刻数为 0 时不施加效果。
+     *
+     * @param player      释放技能的玩家
+     * @param hungerTicks 饥饿状态持续刻数
+     * @return 始终返回 true（蘑菇煲已入包或落地）
+     */
+    private static boolean mooshroomStew(ServerPlayer player, int hungerTicks) {
+        ItemStack stew = new ItemStack(Items.MUSHROOM_STEW);
+        if (!player.getInventory().add(stew)) {
+            player.spawnAtLocation(stew);
+        }
+        if (hungerTicks > 0) {
+            player.addEffect(new MobEffectInstance(MobEffects.HUNGER, hungerTicks, 0));
+        }
+        playAt(player.serverLevel(), player, SoundEvents.MOOSHROOM_MILK, 1.0F, 1.0F);
+        return true;
     }
 
     /**

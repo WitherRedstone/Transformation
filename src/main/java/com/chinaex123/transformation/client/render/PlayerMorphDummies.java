@@ -67,6 +67,9 @@ public final class PlayerMorphDummies {
     /** 青蛙腮部鼓动动画的持续刻数，略短于原版 FROG_CROAK 的 3 秒。 */
     private static final int FROG_CROAK_TICKS = 60;
 
+    /** 鱿鱼假实体触手推进速度，取原版随机速度区间的中间值。 */
+    private static final float SQUID_TENTACLE_SPEED = 0.15F;
+
     /** 监守者嗅探动画 WARDEN_SNIFF 的单次时长，4.16 秒。 */
     private static final long WARDEN_SNIFF_MILLIS = 4160L;
 
@@ -205,6 +208,9 @@ public final class PlayerMorphDummies {
             }
             if (dummy instanceof Frog frog) {
                 tickFrog(frog, player);
+            }
+            if (dummy instanceof Squid squid) {
+                tickSquid(squid, player);
             }
             if (dummy instanceof Axolotl axolotl) {
                 tickAxolotl(axolotl, player);
@@ -487,6 +493,46 @@ public final class PlayerMorphDummies {
         frog.tongueAnimationState.animateWhen(isSneakPose(player), player.tickCount);
         frog.swimIdleAnimationState.animateWhen(
                 player.isInWaterOrBubble() && !player.walkAnimation.isMoving(), player.tickCount);
+    }
+
+    /**
+     * 推进鱿鱼形变假实体的触手与身体姿态，复刻原版 Squid.aiStep 的动画字段。
+     * 假实体不跑 aiStep，字段停住会让 SquidRenderer 的 getBob 恒为 0，触手完全不动。
+     *
+     * @param squid  鱿鱼或发光鱿鱼形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickSquid(Squid squid, Player player) {
+        squid.xBodyRotO = squid.xBodyRot;
+        squid.zBodyRotO = squid.zBodyRot;
+        squid.oldTentacleMovement = squid.tentacleMovement;
+        squid.oldTentacleAngle = squid.tentacleAngle;
+        squid.tentacleMovement += SQUID_TENTACLE_SPEED;
+        if (squid.tentacleMovement > Mth.PI * 2.0F) {
+            squid.tentacleMovement -= Mth.PI * 2.0F;
+        }
+
+        Vec3 velocity = player.getDeltaMovement();
+        if (player.isInWaterOrBubble()) {
+            float phase = squid.tentacleMovement / Mth.PI;
+            squid.tentacleAngle = phase < 1.0F
+                    ? Mth.sin(phase * phase * Mth.PI) * Mth.PI * 0.25F
+                    : 0.0F;
+            double horizontal = velocity.horizontalDistance();
+            squid.zBodyRot += Mth.PI * 1.5F * (float) Math.min(1.0D, horizontal * 2.0D);
+            float targetX = (float) -Mth.atan2(horizontal, velocity.y) * (180.0F / Mth.PI);
+            squid.xBodyRot += (targetX - squid.xBodyRot) * 0.1F;
+            if (horizontal > 1.0E-4D) {
+                float targetY = (float) -Mth.atan2(velocity.x, velocity.z) * (180.0F / Mth.PI);
+                squid.yBodyRotO = squid.yBodyRot;
+                squid.yBodyRot += Mth.wrapDegrees(targetY - squid.yBodyRot) * 0.1F;
+                squid.yHeadRot = squid.yBodyRot;
+                squid.yHeadRotO = squid.yBodyRotO;
+            }
+        } else {
+            squid.tentacleAngle = Mth.abs(Mth.sin(squid.tentacleMovement)) * Mth.PI * 0.25F;
+            squid.xBodyRot += (-90.0F - squid.xBodyRot) * 0.02F;
+        }
     }
 
     /**

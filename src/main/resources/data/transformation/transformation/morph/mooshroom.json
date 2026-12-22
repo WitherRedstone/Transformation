@@ -2,5 +2,13 @@
   "entity": "minecraft:mooshroom",
   "name": "transformation.morph.mooshroom",
   "category": "animal",
-  "xp_points": 100
+  "xp_points": 100,
+  "ability": {
+    "type": "mooshroom_stew",
+    "description": "transformation.ability.desc.mooshroom_stew",
+    "cooldown_ticks": 100,
+    "params": {
+      "hunger_ticks": 200
+    }
+  }
 }

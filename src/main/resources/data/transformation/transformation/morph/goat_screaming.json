@@ -4,6 +4,11 @@
   "name_color": "#E8C85A",
   "category": "animal",
   "xp_points": 100,
+  "ability": {
+    "type": "goat_charge",
+    "description": "transformation.ability.desc.goat_charge",
+    "cooldown_ticks": 200
+  },
   "variant": {
     "IsScreamingGoat": true
   }

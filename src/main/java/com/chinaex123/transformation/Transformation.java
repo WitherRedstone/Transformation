@@ -3,6 +3,7 @@ package com.chinaex123.transformation;
 import com.chinaex123.transformation.api.MorphDefinition;
 import com.chinaex123.transformation.api.MorphRegistry;
 import com.chinaex123.transformation.config.MorphConfig;
+import com.chinaex123.transformation.data.MODBlockTagsProvider;
 import com.chinaex123.transformation.data.MODEntityTagsProvider;
 import com.chinaex123.transformation.event.MorphEvents;
 import com.chinaex123.transformation.init.MorphAttachments;
@@ -28,8 +29,10 @@ public class Transformation {
         modEventBus.addListener((DataPackRegistryEvent.NewRegistry event) ->
                 event.dataPackRegistry(MorphRegistry.KEY, MorphDefinition.CODEC, MorphDefinition.CODEC));
         modEventBus.addListener(MorphNetwork::register);
-        modEventBus.addListener((GatherDataEvent event) -> event.createProvider(
-                (output, lookup) -> new MODEntityTagsProvider(output, lookup, event.getExistingFileHelper())));
+        modEventBus.addListener((GatherDataEvent event) -> {
+            event.createProvider((output, lookup) -> new MODEntityTagsProvider(output, lookup, event.getExistingFileHelper()));
+            event.createProvider((output, lookup) -> new MODBlockTagsProvider(output, lookup, event.getExistingFileHelper()));
+        });
         MorphEvents.register();
     }
 

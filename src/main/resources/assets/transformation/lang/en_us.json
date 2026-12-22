@@ -82,6 +82,7 @@
   "transformation.ability.desc.llama_spit": "Spits a llama spit where you aim",
   "transformation.ability.desc.sonic_boom": "Fires a sonic boom ray that damages and knocks back creatures in its path",
   "transformation.ability.desc.cow_milk": "Milks into an empty bucket and gains brief hunger",
+  "transformation.ability.desc.mooshroom_stew": "Get a bowl of mushroom stew and gain brief hunger",
   "transformation.ability.desc.damage_ray": "Fires a damaging ray that hits and knocks back every creature in its path",
   "transformation.ability.desc.damage_area": "Damages and knocks back creatures around you, excluding yourself",
   "transformation.ability.desc.apply_effects": "Applies the JSON-configured mob effects to yourself or nearby creatures",
@@ -239,5 +240,6 @@
   "transformation.passive.frog_tongue": "Extends its tongue while sneaking",
   "transformation.passive.frog_light_temperate": "25% chance to drop a Verdant Froglight when killing a magma cube",
   "transformation.passive.frog_light_warm": "25% chance to drop an Ochre Froglight when killing a magma cube",
-  "transformation.passive.frog_light_cold": "25% chance to drop a Pearlescent Froglight when killing a magma cube"
+  "transformation.passive.frog_light_cold": "25% chance to drop a Pearlescent Froglight when killing a magma cube",
+  "transformation.ability.desc.goat_charge": "Charges forward with damage equal to your held weapon's damage; ramming stone, packed ice, listed ores or logs drops a goat horn, 10 second cooldown"
 }

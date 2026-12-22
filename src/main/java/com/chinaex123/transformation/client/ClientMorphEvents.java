@@ -7,6 +7,7 @@ import com.chinaex123.transformation.api.MorphTraits;
 import com.chinaex123.transformation.client.gui.MorphScreen;
 import com.chinaex123.transformation.client.render.MorphFirstPersonArm;
 import com.chinaex123.transformation.client.render.PlayerMorphDummies;
+import com.chinaex123.transformation.mixin.accessor.client.GoatHornAccessor;
 import com.chinaex123.transformation.client.render.SoulGhostManager;
 import com.chinaex123.transformation.mixin.accessor.EntityWaterAccessor;
 import com.chinaex123.transformation.mixin.accessor.client.IronGolemAttackAccessor;
@@ -28,7 +29,9 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.animal.Fox;
+import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.Squid;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.camel.Camel;
 import net.minecraft.world.entity.player.Player;
@@ -298,10 +301,13 @@ public final class ClientMorphEvents {
         dummy.setXRot(player.getXRot());
         dummy.yRotO = player.yRotO;
         dummy.xRotO = player.xRotO;
-        dummy.yBodyRot = player.getYRot();
-        dummy.yBodyRotO = player.yRotO;
-        dummy.yHeadRot = player.getYRot();
-        dummy.yHeadRotO = player.yRotO;
+        // 鱿鱼假实体的身体朝向由 PlayerMorphDummies.tickSquid 按原版游动方向推进，不能被玩家视角覆盖
+        if (!(dummy instanceof Squid)) {
+            dummy.yBodyRot = player.getYRot();
+            dummy.yBodyRotO = player.yRotO;
+            dummy.yHeadRot = player.getYRot();
+            dummy.yHeadRotO = player.yRotO;
+        }
         dummy.setSprinting(player.isSprinting());
         dummy.setShiftKeyDown(player.isShiftKeyDown());
         dummy.setSwimming(player.isSwimming());
@@ -312,6 +318,11 @@ public final class ClientMorphEvents {
         ((EntityWaterAccessor) dummy).transformation$setWasTouchingWater(player.isInWater());
         if (dummy instanceof Allay || dummy instanceof Fox) {
             dummy.setItemInHand(InteractionHand.MAIN_HAND, player.getMainHandItem());
+        }
+        if (dummy instanceof Goat goat) {
+            int horns = ClientPayloadHandlers.goatHorns(player.getId());
+            goat.getEntityData().set(GoatHornAccessor.transformation$leftHornKey(), horns >= 1);
+            goat.getEntityData().set(GoatHornAccessor.transformation$rightHornKey(), horns >= 2);
         }
         Pose pose = player.getPose();
         if (dummy instanceof Camel && (MorphTraits.isCamelSitting(player) || MorphTraits.isCamelRising(player))) {
