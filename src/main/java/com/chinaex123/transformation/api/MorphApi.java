@@ -18,6 +18,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -253,12 +254,16 @@ public final class MorphApi {
     /**
      * 默认分类规则。
      * <p>
-     * 实现 Enemy 接口的实体归为怪物，其余实体归为生物。
+     * 命中 c:bosses 标签的实体归为 Boss，
+     * 其余实现 Enemy 接口的实体归为怪物，剩下的归为生物。Boss 判定优先于 Enemy。
      *
      * @param probe 探测用实体实例，可为 null
      * @return 形变分类，探测实体为 null 时归为生物
      */
     public static MorphCategory defaultCategory(@Nullable Entity probe) {
+        if (probe != null && probe.getType().is(Tags.EntityTypes.BOSSES)) {
+            return MorphCategory.BOSS;
+        }
         return probe instanceof Enemy ? MorphCategory.MONSTER : MorphCategory.ANIMAL;
     }
 

@@ -41,8 +41,7 @@ public abstract class LivingEntityTraitsMixin {
             EntityType<?> type = MorphTraits.currentType(player);
             if (type != null) {
                 EntityDimensions dimensions = MorphTraits.dimensions(type);
-                if (MorphTraits.isCamelSitting(player)) {
-                    // 骆驼卧下时高度降低 1.43 格，眼高同步降低，镜头跟着压低
+                if (MorphTraits.isCamelSitting(player) || MorphTraits.isCamelRising(player)) {
                     float sittingHeight = Math.max(0.5F, dimensions.height() - 1.43F);
                     float sittingEye = Math.max(0.2F, dimensions.eyeHeight() - 1.43F);
                     dimensions = EntityDimensions.scalable(dimensions.width(), sittingHeight).withEyeHeight(sittingEye);
@@ -68,13 +67,21 @@ public abstract class LivingEntityTraitsMixin {
         if (!((Object) this instanceof Player player)) {
             return travelVector;
         }
-        if (MorphTraits.isArmadilloCurled(player) || MorphTraits.isCamelSitting(player)) {
+        if (MorphTraits.isArmadilloCurled(player) || MorphTraits.isCamelSitting(player)
+                || MorphTraits.isCamelRising(player)) {
             return new Vec3(0.0D, travelVector.y, 0.0D);
         }
-        if (MorphTraits.isAxolotl(player) && !player.isInWaterOrBubble()
-                && !player.getAbilities().flying && !player.isFallFlying()) {
-            double factor = MorphTraits.AXOLOTL_LAND_SPEED_FACTOR;
-            return new Vec3(travelVector.x * factor, travelVector.y, travelVector.z * factor);
+        if (!player.isInWaterOrBubble() && !player.getAbilities().flying && !player.isFallFlying()) {
+            EntityType<?> type = MorphTraits.currentType(player);
+            double factor = 1.0D;
+            if (MorphTraits.isAxolotl(player)) {
+                factor = MorphTraits.AXOLOTL_LAND_SPEED_FACTOR;
+            } else if (MorphTraits.hasAmphibiousSpeed(type)) {
+                factor = MorphTraits.AMPHIBIOUS_LAND_SPEED_FACTOR;
+            }
+            if (factor != 1.0D) {
+                return new Vec3(travelVector.x * factor, travelVector.y, travelVector.z * factor);
+            }
         }
         return travelVector;
     }

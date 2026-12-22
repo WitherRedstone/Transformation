@@ -1,6 +1,7 @@
 package com.chinaex123.transformation.client.render;
 
-import com.chinaex123.transformation.mixin.accessor.AllayHoldingAccessor;
+import com.chinaex123.transformation.mixin.accessor.client.AllayHoldingAccessor;
+import com.chinaex123.transformation.mixin.accessor.client.IronGolemAttackAccessor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -52,6 +53,9 @@ public final class PlayerMorphDummies {
 
     /** 悦灵形变当前是否应跳舞的缓存，按玩家实体 id 索引，每 10 刻重查一次附近唱片机。 */
     private static final Map<Integer, Boolean> ALLAY_DANCING = new HashMap<>();
+
+    /** 铁傀儡形变挥拳动画计时器，按玩家实体 id 索引，值域为原版的 10→0。 */
+    private static final Map<Integer, Integer> GOLEM_ATTACK_TICKS = new HashMap<>();
 
     /** 悦灵感知唱片机播放的最大距离，与原版 JUKEBOX_PLAY 游戏事件通知半径一致。 */
     private static final double ALLAY_JUKEBOX_RANGE = 10.0D;
@@ -112,6 +116,23 @@ public final class PlayerMorphDummies {
     }
 
     /**
+     * 判断实体是否为玩家形变使用的假实体。
+     * <p>
+     * 客户端模型 mixin 用这个标记只对形变实体改姿态，真实生物保持原版行为。
+     *
+     * @param entity 待判断的实体
+     * @return 是当前某个玩家的形变假实体返回 true
+     */
+    public static boolean isMorphDummy(LivingEntity entity) {
+        for (Entry entry : ENTRIES.values()) {
+            if (entry.dummy() == entity) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * 清理已经离开世界或失去形变的条目。
      *
      * @param level 当前客户端世界，按其中的实体 id 判断条目是否仍然有效
@@ -125,6 +146,7 @@ public final class PlayerMorphDummies {
                 iterator.remove();
                 CAMEL_POSES.remove(entry.getKey());
                 ALLAY_DANCING.remove(entry.getKey());
+                GOLEM_ATTACK_TICKS.remove(entry.getKey());
             }
         }
     }
@@ -195,7 +217,42 @@ public final class PlayerMorphDummies {
             if (dummy instanceof AllayMorphDummy allay) {
                 tickAllay(allay, player);
             }
+            if (dummy instanceof IronGolem golem) {
+                tickIronGolemAttack(golem, player);
+            }
         }
+    }
+
+    /**
+     * 推进铁傀儡形变假实体的挥拳动画计时器。
+     * <p>
+     * 原版铁傀儡出拳时把 attackAnimationTick 设为 10，之后每 tick 递减到 0，
+     * 模型按 10→0 的进度摆动右臂。玩家挥手只有约 6 tick，直接按 attackAnim 映射
+     * 会把动作压缩一半且方向相反，这里在玩家开始挥手时启动独立的 10 tick 计时器，
+     * 按原版步长递减，保证挥拳时长与节奏和原版一致。
+     *
+     * @param golem  铁傀儡形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickIronGolemAttack(IronGolem golem, Player player) {
+        int tick = GOLEM_ATTACK_TICKS.getOrDefault(player.getId(), 0);
+        if (player.swinging && player.swingTime == 1) {
+            tick = 10;
+        } else if (tick > 0) {
+            tick--;
+        }
+        GOLEM_ATTACK_TICKS.put(player.getId(), tick);
+        ((IronGolemAttackAccessor) golem).transformation$setAttackAnimationTick(tick);
+    }
+
+    /**
+     * 取玩家当前铁傀儡挥拳动画的剩余刻数，供逐帧渲染读取。
+     *
+     * @param playerId 玩家实体 id
+     * @return attackAnimationTick 的当前值，未出拳时为 0
+     */
+    public static int ironGolemAttackTick(int playerId) {
+        return GOLEM_ATTACK_TICKS.getOrDefault(playerId, 0);
     }
 
     /**
@@ -237,6 +294,10 @@ public final class PlayerMorphDummies {
             return false;
         }
         Vec3 center = player.position();
+        // 优先用客户端收到的 1010/1011 level event 判定：已加载区块的唱片机不会同步 song 状态
+        if (JukeboxPlaybackTracker.isPlayingNearby(level, center, ALLAY_JUKEBOX_RANGE)) {
+            return true;
+        }
         int minChunkX = Mth.floor(center.x - ALLAY_JUKEBOX_RANGE) >> 4;
         int maxChunkX = Mth.floor(center.x + ALLAY_JUKEBOX_RANGE) >> 4;
         int minChunkZ = Mth.floor(center.z - ALLAY_JUKEBOX_RANGE) >> 4;
@@ -615,5 +676,7 @@ public final class PlayerMorphDummies {
         ENTRIES.clear();
         CAMEL_POSES.clear();
         ALLAY_DANCING.clear();
+        GOLEM_ATTACK_TICKS.clear();
+        JukeboxPlaybackTracker.clear();
     }
 }

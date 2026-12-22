@@ -1,4 +1,4 @@
-package com.chinaex123.transformation.mixin;
+package com.chinaex123.transformation.mixin.client;
 
 import com.chinaex123.transformation.client.render.MorphInventoryPreview;
 import net.minecraft.client.gui.GuiGraphics;

@@ -3,9 +3,9 @@
   "category": "animal",
   "xp_points": 100,
   "ability": {
-    "type": "give_item",
+    "type": "drop_item",
     "description": "transformation.ability.desc.armadillo_scute",
-    "cooldown_ticks": 3600,
+    "cooldown_ticks": 7200,
     "params": {
       "item": "minecraft:armadillo_scute",
       "count": 1

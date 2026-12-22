@@ -33,6 +33,15 @@ public final class MODEntityTags {
     /** 形变后获得虚拟缓降的生物标签，替代此前写死的鸡类型判断。 */
     public static final TagKey<EntityType<?>> SLOW_FALLING = tag("slow_falling");
 
+    /** 形变后陆地移速减半、水中游速提升的生物标签，如海龟。 */
+    public static final TagKey<EntityType<?>> AMPHIBIOUS_SPEED = tag("amphibious_speed");
+
+    /** 形变后不会获得挖掘疲劳的生物标签。 */
+    public static final TagKey<EntityType<?>> MINING_FATIGUE_IMMUNE = tag("mining_fatigue_immune");
+
+    /** 形变后每次击杀生物都有概率获得生命恢复的生物标签。 */
+    public static final TagKey<EntityType<?>> KILL_REGENERATION = tag("kill_regeneration");
+
     /** 详情界面显示“该生物拥有被动能力”的生物标签，新增形变只需加入该标签即可显示。 */
     public static final TagKey<EntityType<?>> HAS_PASSIVE = tag("has_passive");
 

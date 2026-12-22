@@ -9,8 +9,11 @@ import com.chinaex123.transformation.client.render.MorphFirstPersonArm;
 import com.chinaex123.transformation.client.render.PlayerMorphDummies;
 import com.chinaex123.transformation.client.render.SoulGhostManager;
 import com.chinaex123.transformation.mixin.accessor.EntityWaterAccessor;
+import com.chinaex123.transformation.mixin.accessor.client.IronGolemAttackAccessor;
 import com.chinaex123.transformation.network.C2SAbilityPayload;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -19,8 +22,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.camel.Camel;
 import net.minecraft.world.entity.player.Player;
@@ -227,8 +232,27 @@ public final class ClientMorphEvents {
         }
         event.setCanceled(true);
         syncDummy(dummy, player);
+        ModelPart playerArm = playerArmPart(minecraft, player, event.getArm());
         MorphFirstPersonArm.render(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(),
-                dummy, livingRenderer, event.getArm());
+                dummy, livingRenderer, event.getArm(), playerArm);
+    }
+
+    /**
+     * 取玩家模型对应手臂部件，供形变手部渲染对齐枢轴。
+     *
+     * @param minecraft 客户端实例
+     * @param player    玩家
+     * @param arm       左手或右手
+     * @return 玩家手臂部件，渲染器不是人形模型时返回 null
+     */
+    @Nullable
+    private static ModelPart playerArmPart(Minecraft minecraft, AbstractClientPlayer player, HumanoidArm arm) {
+        EntityRenderer<? super AbstractClientPlayer> renderer = minecraft.getEntityRenderDispatcher().getRenderer(player);
+        if (!(renderer instanceof LivingEntityRenderer<?, ?> living)
+                || !(living.getModel() instanceof HumanoidModel<?> humanoid)) {
+            return null;
+        }
+        return arm == HumanoidArm.LEFT ? humanoid.leftArm : humanoid.rightArm;
     }
 
     /**
@@ -261,10 +285,10 @@ public final class ClientMorphEvents {
         dummy.setXRot(player.getXRot());
         dummy.yRotO = player.yRotO;
         dummy.xRotO = player.xRotO;
-        dummy.yBodyRot = player.yBodyRot;
-        dummy.yBodyRotO = player.yBodyRotO;
-        dummy.yHeadRot = player.yHeadRot;
-        dummy.yHeadRotO = player.yHeadRotO;
+        dummy.yBodyRot = player.getYRot();
+        dummy.yBodyRotO = player.yRotO;
+        dummy.yHeadRot = player.getYRot();
+        dummy.yHeadRotO = player.yRotO;
         dummy.setSprinting(player.isSprinting());
         dummy.setShiftKeyDown(player.isShiftKeyDown());
         dummy.setSwimming(player.isSwimming());
@@ -277,7 +301,7 @@ public final class ClientMorphEvents {
             dummy.setItemInHand(InteractionHand.MAIN_HAND, player.getMainHandItem());
         }
         Pose pose = player.getPose();
-        if (dummy instanceof Camel && MorphTraits.isCamelSitting(player)) {
+        if (dummy instanceof Camel && (MorphTraits.isCamelSitting(player) || MorphTraits.isCamelRising(player))) {
             pose = Pose.SITTING;
         }
         dummy.setPose(pose);
@@ -285,6 +309,10 @@ public final class ClientMorphEvents {
         dummy.swingTime = player.swingTime;
         dummy.attackAnim = player.attackAnim;
         dummy.oAttackAnim = player.oAttackAnim;
+        if (dummy instanceof IronGolem) {
+            ((IronGolemAttackAccessor) dummy).transformation$setAttackAnimationTick(
+                    PlayerMorphDummies.ironGolemAttackTick(player.getId()));
+        }
         dummy.hurtTime = player.hurtTime;
         dummy.hurtDuration = player.hurtDuration;
         dummy.deathTime = player.deathTime;

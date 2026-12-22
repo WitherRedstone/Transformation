@@ -8,7 +8,7 @@
 - 首次击杀生物：收录该形变（`requireKillToUnlock` 可关），生物模型化作半透明魂魄、从死亡位置直线飘向击杀者并淡出；重复击杀不再播放。
 - `O` 键打开界面：
   - 顶部页签：**形变**（已收录，可切换） / **图鉴**（游戏内所有生物，未收录显示剪影）。
-  - 左侧分类：**生物** / **怪物**（形变页在怪物下方多一个 **收藏**）。
+  - 左侧分类：**生物** / **怪物** / **Boss**（形变页在 Boss 下方多一个 **收藏**）。末影龙与凋灵归在 Boss 分类。
   - 卡片：生物模型、名字、血量；模型朝向跟随鼠标视角（转角按体型自适应：限制最宽处横向摆动 ≤6px，最大转角 15°~60°，俯仰 ≤±20°；宽长体型如蜘蛛转得小、窄高体型转得多）；左键形变为该生物（当前形态则取消形变），右键收藏 / 取消收藏；滚轮按行翻页，也可按住右侧滚动条上下拖拽；关闭界面后再次按 `O` 打开会恢复到上次的页签、分类与滚动位置。
   - 卡片悬停提示：除生命值、收录状态、代价与操作提示外，还会显示该生物拥有技能/被动的提示与击杀计数；击杀计数按形变分别累计、重复击杀也会增加，超过 10000 显示为 `10000+`。按住 `Shift` 悬停会显示精确击杀计数，并展开「主动技能：…」与「被动：…」详细说明（被动由实际生效的特性自动推导，也可在 JSON 里补充，见下文）。
 - 被动特性：火焰免疫类生物（烈焰人、岩浆怪、炽足兽等）免疫火焰与岩浆；水生生物（鱼、鱿鱼、溺尸、守卫者等）可在水下呼吸；烈焰人、末影人、炽足兽、雪傀儡接触水会受伤；鸡形变获得缓降效果，下落速度受限且落地不摔伤，下落时鸡模型的左右翅膀会像原版鸡一样扇动；原本能飞的生物（悦灵、蝙蝠、蜜蜂、烈焰人、恶魂、鹦鹉、幻翼、恼鬼等）形变后保留飞行能力，双击空格切换飞行，取消形变自动收回；犰狳形变按住潜行会像原版犰狳一样蜷缩成球（模型切蜷缩壳、播放蜷缩/展开音效），受到的伤害按原版公式变为 (伤害-1)/2 且不低于 0，但蜷缩期间不能自主移动（潜行解除后恢复）。
@@ -17,7 +17,7 @@
 - AI 同类免战：形变成某种生物后，同类型的生物不会主动把玩家选作攻击目标，已在追击的也会放弃；玩家对任意生物造成伤害（近战、弓箭、三叉戟等）后进入 15 秒敌意状态，期间所有敌对生物恢复主动攻击。
 - `V` 键释放当前形变生物的技能：苦力怕同款爆炸（破坏方块，受 mobGriefing 规则控制，不会伤到释放者自己）、末影人瞬移到准星位置、末影螨随机瞬移、烈焰人/恶魂火球、唤魔者尖牙、女巫喷溅药水、雪傀儡雪球连射、羊驼/行商羊驼吐口水、监守者音爆、牛挤奶（手持空铁桶）、美西螈水下呼吸（1 分钟，期间陆地也不会窒息，冷却 1 分 10 秒）；冷却中动作栏提示剩余秒数。
 - 动作与姿态复刻：假实体直接复制玩家的行走动画相位（四肢、翅膀摆动跟手），美西螈在水中快速游动且不消耗氧气（水中不显示氧气条），上岸后爬行较慢并像原版美西螈一样持续消耗氧气（陆地显示氧气条，约 15 秒耗尽后按干涸每秒受到 1 颗心伤害）；鸡与鹦鹉按离地状态扇动翅膀；蝙蝠离地切换飞行/待机动画；骆驼潜行会像原版一样卧下（播放卧下动画与音效、体型与眼高降低 1.43 格、卧下期间不能移动，松开后播起立动画）；狼、鹦鹉潜行会坐下；猫潜行趴下（原版趴睡动作）；狐狸潜行蹲伏压低身体；熊猫潜行坐下；北极熊潜行站立；美西螈潜行侧躺装死；潜影贝潜行合上壳；监守者与嗅探兽潜行会循环播放原版嗅探动作（以上潜行动作均为外观姿态，不改变移动与碰撞箱）。
-- 悦灵形变：手持物品时第三人称按原版悦灵的渲染层把物品渲染在双手抱着（双手抬起动画同步原版插值）；10 格内有唱片机正在播放唱片时自动播放原版悦灵的跳舞动作，唱片播完或离开范围后停止。卡片悬停会显示「该生物拥有额外动作」，按住 Shift 展开具体说明。
+- 悦灵形变：手持物品时第三人称按原版悦灵的渲染层把物品渲染在双手抱着（双手抬起动画同步原版插值）；10 格内有唱片机正在播放唱片时自动播放原版悦灵的跳舞动作，唱片播完或离开范围后停止（客户端通过原版 1010/1011 level event 跟踪播放状态，已加载区块的唱片机插唱片也能触发）。卡片悬停会显示「该生物拥有额外动作」，按住 Shift 展开具体说明。
 - 形变状态下第一人称空手抬手：显示形变生物的手部模型（人形取左右手臂，四足/羊驼/豹猫/劫掠兽取前腿，灾厄村民与铁傀儡取手臂，鱿鱼取触手，烈焰人取短棒；其余没有手部部件的生物第一人称隐藏手臂），走该生物渲染器自己的渲染层，持物品时照常渲染物品。
 - 形变状态下打开原版物品栏 / 创造模式物品栏：玩家模型预览也显示为形变后的生物，同样跟随鼠标转头并按体型自适应缩放；预览里模型自带的上下浮动按体型衰减（体型相对 1.8 格的比例平方，下限 0.10：悦灵等小体型只保留轻微浮动，人类体型及以上保持原版幅度，世界里不受影响）。
 - 代价不足、未收录等操作会在动作栏给出提示；创造模式下无视代价直接形变（提示框显示「无消耗」）。
@@ -25,9 +25,9 @@
 
 ## 数据包 JSON
 
-路径：`data/<命名空间>/transformation/morph/<名称>.json`（注册表 key 为 `transformation:morph`，本模组内置 81 份定义位于 `data/transformation/transformation/morph/`：80 个原版生物及其变体，其中 `creeper_charged.json` 是闪电苦力怕变体）。
+路径：`data/<命名空间>/transformation/morph/<名称>.json`（注册表 key 为 `transformation:morph`，本模组内置 83 份定义位于 `data/transformation/transformation/morph/`：82 个原版生物及其变体，其中 `creeper_charged.json` 是闪电苦力怕变体）。末影龙与凋灵也包含在内，形变后套用生物真实体型（末影龙 16×8 格、眼高约 6.8 格，会卡进狭小空间；凋灵 0.9×3.5 格），不做缩放妥协。
 
-**内置数据代价规则**：41 个生物（`category: "animal"`）统一 `xp_points: 100`；39 个怪物（`category: "monster"`）统一 `xp_levels: 1`。不写任何代价字段就是免费形变；`xp_levels`、`xp_points`、`items` 可以同时写，会全部检查并一起扣除。
+**内置数据代价规则**：41 个生物（`category: "animal"`）统一 `xp_points: 100`；40 个怪物（`category: "monster"`，含闪电苦力怕变体）统一 `xp_levels: 1`；2 个 Boss（`category: "boss"`：末影龙、凋灵）统一 `xp_levels: 1`。不写任何代价字段就是免费形变；`xp_levels`、`xp_points`、`items` 可以同时写，会全部检查并一起扣除。
 
 通用字段：
 
@@ -36,7 +36,7 @@
   "entity": "minecraft:creeper",      // 必填，实体类型
   "name": "自爆虫",                    // 可选，自定义显示名；不写则自动读取实体本地化名
   "name_color": "#7CFC8A",            // 可选，名字颜色（#RRGGBB）
-  "category": "monster",              // 可选，animal（界面显示“生物”）/ monster；不写则自动归类（实现 Enemy 的算怪物）
+  "category": "monster",              // 可选，animal（生物）/ monster（怪物）/ boss（Boss）；不写则自动归类：命中 c:bosses 标签算 Boss，实现 Enemy 的算怪物，其余算生物
   "xp_levels": 1,                     // 可选，形变消耗的经验等级
   "xp_points": 100,                   // 可选，形变消耗的经验值
   "items": [                          // 可选，形变消耗的物品
@@ -185,9 +185,10 @@
 - `damage_ray`：默认冷却 40 刻（2 秒）；参数 `range`（15）、`damage`（8）、`knockback`（0.5）、`bypass_armor`（false）；通用伤害射线，沿视线命中射线上所有生物并击退，`bypass_armor` 为 true 时改用无视护甲的魔法伤害
 - `damage_area`：默认冷却 60 刻（3 秒）；参数 `radius`（4）、`damage`（6）、`knockback`（0.5）、`bypass_armor`（false）；通用范围伤害，对自身周围半径内生物造成伤害并向外击退，不含释放者自己
 - `apply_effects`：默认冷却 200 刻（10 秒）；参数 `target`（self，可写 nearby 对周围生物生效）、`radius`（5，nearby 时作用半径）、`include_self`（false，nearby 时是否也加给自己）；配合 `ability.effects` 数组使用，把列出的状态效果加给目标，未知效果 id 会记一次警告并跳过，没有任何有效效果时不进冷却。内置美西螈用此技能给自己上 1 分钟水下呼吸，并开启 `water_breathing_link` 让效果期间陆地也不窒息
-- `give_item`：默认冷却 200 刻；参数 `item`（物品资源 id，必填，如 `minecraft:armadillo_scute`）、`count`（数量，默认 1，上限 6400）；把物品直接放进背包，背包满时掉在脚下，物品 id 不存在时记一次警告并跳过且不进冷却。内置犰狳形变使用该技能：冷却 3600 刻（3 分钟）给 1 片犰狳鳞甲
+- `give_item`：默认冷却 200 刻；参数 `item`（物品资源 id，必填）、`count`（数量，默认 1，上限 6400）；把物品直接放进背包，背包满时掉在脚下，物品 id 不存在时记一次警告并跳过且不进冷却
+- `drop_item`：默认冷却 200 刻；参数同 `give_item`，但物品直接掉在玩家脚下不进背包。内置犰狳形变使用该技能：冷却 7200 刻（6 分钟）掉落 1 片犰狳鳞甲
 
-被动说明：按住 Shift 时，被动会优先按实际生效的特性自动推导并显示——夜视（`transformation:night_vision` 标签，默认蝙蝠）、缓降（`transformation:slow_falling` 标签，默认鸡）、飞行（`transformation:can_fly` 标签）、火焰免疫（`fireImmune` 生物）、水下呼吸（`can_breathe_under_water` 标签）、怕水（`water_sensitive` 标签）、日光燃烧（`burns_in_daylight` 标签）、高温融化（`melts_in_hot_biome` 标签），犰狳蜷缩、美西螈水陆两栖、骆驼卧下等带额外 JSON 说明的被动（`passive` 字段）也会一并显示（美西螈的该说明已覆盖水下呼吸，只显示这一条，不重复展示通用水下呼吸条目）。详情里的“该生物拥有被动能力”“该生物拥有技能”两条提示由 `transformation:has_passive` / `transformation:has_ability` 标签驱动，新增形变只需把实体 id 加进对应标签即可显示；只打标签没写具体说明时显示通用文案。想写具体说明时仍在 JSON 里加 `passive` 或 `ability`，例如：
+被动说明：按住 Shift 时，被动会优先按实际生效的特性自动推导并显示——夜视（`transformation:night_vision` 标签，默认蝙蝠）、缓降（`transformation:slow_falling` 标签，默认鸡）、水陆速度（`transformation:amphibious_speed` 标签，默认海龟，陆地移速减半、水中游速提升 50%）、挖掘疲劳免疫（`transformation:mining_fatigue_immune` 标签，默认美西螈）、击杀恢复（`transformation:kill_regeneration` 标签，默认美西螈，每次击杀生物 35% 概率获得 5 秒生命恢复 I）、飞行（`transformation:can_fly` 标签）、火焰免疫（`fireImmune` 生物）、水下呼吸（`can_breathe_under_water` 标签）、怕水（`water_sensitive` 标签）、日光燃烧（`burns_in_daylight` 标签）、高温融化（`melts_in_hot_biome` 标签），岸上窒息（`transformation:drowns_on_land` 标签，显示"在岸上会窒息，水下不会消耗氧气"，优先于通用水下呼吸条目）也会自动显示；犰狳蜷缩、美西螈水陆两栖、骆驼卧下等带额外 JSON 说明的被动（`passive` 字段）也会一并显示（美西螈的该说明已覆盖水陆两栖，只显示这一条，不重复展示通用水生条目）。详情里的“该生物拥有被动能力”“该生物拥有技能”两条提示由 `transformation:has_passive` / `transformation:has_ability` 标签驱动，新增形变只需把实体 id 加进对应标签即可显示；只打标签没写具体说明时只显示非 Shift 提示行，Shift 不再重复显示「拥有特殊被动能力」这类空话。想写具体说明时仍在 JSON 里加 `passive` 或 `ability`，例如：
 
 ```json
 // 单个本地化键或文本
@@ -218,7 +219,7 @@
 
 规划与行为：
 
-- 不新增分类按钮或页签：变体作为独立卡片直接排在基础形态卡片后面，仍在原来的「生物 / 怪物 / 收藏」分类里；基础形态（不写 `variant`）排前，变体按定义 id 升序。
+- 不新增分类按钮或页签：变体作为独立卡片直接排在基础形态卡片后面，仍在原来的「生物 / 怪物 / Boss / 收藏」分类里；基础形态（不写 `variant`）排前，变体按定义 id 升序。
 - 变体是完整的一份形变定义：可单独设置名字、颜色、代价、属性、技能，可独立收录、收藏、切换形态；图鉴里未收录的变体会显示带变体外观的剪影，创造模式可直接点击形变。
 - 击杀收录按实体实际 NBT 匹配：击杀闪电苦力怕解锁 `transformation:creeper_charged`，击杀普通苦力怕解锁 `transformation:creeper`；条件键越多越优先，没有命中任何变体时回退到基础定义。
 - 界面卡片预览、物品栏预览、第三人称形变模型与第一人称手臂都会先把 `variant` NBT 套到假实体上再渲染，所以闪电苦力怕的充能发光层会正常显示；没有写 `variant` 的基础定义不受影响。
@@ -234,7 +235,9 @@
   - `transformation:drowns_on_land`（默认：axolotl、cod、dolphin、elder_guardian、glow_squid、guardian、pufferfish、salmon、squid、tadpole、tropical_fish、turtle）——岸上会窒息：水中/雨中/气泡柱里回满氧气且不显示氧气条，上岸后每刻消耗 1 点氧气（约 15 秒耗尽），耗尽后按原版美西螈的干涸方式造成 2 点伤害；这些内置水生形变都开启了 `water_breathing_link`，带着水下呼吸效果时陆地也不窒息。
   - `transformation:undrownable`（默认为空）——在水中和陆地上都不会窒息，优先级高于 `drowns_on_land`；给任意实体 id 打上该标签即可让对应形变完全跳过氧气机制。
   - `transformation:night_vision`（默认 bat）、`transformation:slow_falling`（默认 chicken）——形变后的虚拟夜视与缓降，原先写死在代码里的类型判断已改为标签。
-  - `transformation:has_passive`、`transformation:has_ability`、`transformation:has_extra_action`——只控制详情提示是否显示“该生物拥有被动能力”“该生物拥有技能”“该生物拥有额外动作”，默认收录当前所有内置被动/技能形变，extra_action 默认只有 allay；新增形变加标签即可显示，和 JSON 的 `passive` / `ability` 是或的关系，不会让旧数据包失效。额外动作的详细文案按实体路径查 `transformation.extra_action.<实体路径>`（如 `transformation.extra_action.allay`），没有则显示通用文案。按住 Shift 展开的说明会自动按中文分号、英文分号、顿号、竖线或换行拆条：只有一条时仍是「标题：内容」单行，两条及以上改成标题单独一行、每条前面加「- 」各占一行；主动技能、被动、额外动作三处都适用。
+  - `transformation:amphibious_speed`（默认 turtle）——形变后陆地移速减半、水中游泳速度提升 50%。陆地用移动输入缩放实现，水中靠 `swim_speed` 属性提升，两者都在 `MorphTraits.AMPHIBIOUS_LAND_SPEED_FACTOR` / `AMPHIBIOUS_WATER_SPEED_FACTOR` 常量里调整；该标签同时自动带出两条被动说明。
+  - `transformation:mining_fatigue_immune`（默认 axolotl）、`transformation:kill_regeneration`（默认 axolotl）——形变后免疫挖掘疲劳，以及每次击杀生物 35% 概率获得 5 秒生命恢复 I；概率与时长在 `MorphTraits.KILL_REGEN_CHANCE` / `KILL_REGEN_TICKS` 常量里调整。
+  - `transformation:has_passive`、`transformation:has_ability`、`transformation:has_extra_action`——只控制详情提示是否显示“该生物拥有被动能力”“该生物拥有技能”“该生物拥有额外动作”，默认收录当前所有内置被动/技能形变，extra_action 默认只有 allay；新增形变加标签即可显示，和 JSON 的 `passive` / `ability` 是或的关系，不会让旧数据包失效。额外动作的详细文案按实体路径查 `transformation.extra_action.<实体路径>`（如 `transformation.extra_action.allay`），没有则 Shift 不显示额外动作详情。按住 Shift 展开的说明会自动按中文分号、英文分号、顿号、竖线或换行拆条：只有一条时仍是「标题：内容」单行，两条及以上改成标题单独一行、每条前面加「- 」各占一行；主动技能、被动、额外动作三处都适用。
   - 火焰免疫直接读 `EntityType.fireImmune()`，水下呼吸读原版 `#minecraft:can_breathe_under_water` 标签，模组生物只要类型注册时设置或数据包打标签即可生效。
 - **同类免战**：`json` 里写任意模组生物，形变成该生物后同 `EntityType` 的模组生物自动免战，无需额外适配。除了原版 `NearestAttackableTargetGoal` 与 `TargetGoal` 两处拦截，还在 `Mob.setTarget` 入口统一过滤，Brain 驱动（猪灵、疣猪兽等）与模组自定义索敌只要走 `setTarget` 也会被拦下。需要“同族跨类型”“捕食者/猎物”等规则时用 API 追加：
   ```java

@@ -1,4 +1,4 @@
-package com.chinaex123.transformation.mixin.accessor;
+package com.chinaex123.transformation.mixin.accessor.client;
 
 import net.minecraft.world.entity.animal.allay.Allay;
 import org.spongepowered.asm.mixin.Mixin;

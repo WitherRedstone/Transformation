@@ -26,11 +26,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class PlayerTraitsMixin {
 
     /**
-     * 形变后用形变生物的受伤音效替换玩家受伤音效。
+     * 推进骆驼起身计时器，让起身动画结束前继续按卧姿锁定移动与碰撞箱。
      *
-     * @param source 伤害来源
-     * @param cir    返回回调，有形变生物时写入对应音效
+     * @param ci 回调
      */
+    @Inject(method = "tick()V", at = @At("HEAD"))
+    private void transformation$tickCamelRise(CallbackInfo ci) {
+        if ((Object) this instanceof Player player) {
+            MorphTraits.tickCamelRise(player);
+        }
+    }
+
     @Inject(method = "getHurtSound", at = @At("HEAD"), cancellable = true)
     private void transformation$morphHurtSound(DamageSource source, CallbackInfoReturnable<SoundEvent> cir) {
         if ((Object) this instanceof Player player) {

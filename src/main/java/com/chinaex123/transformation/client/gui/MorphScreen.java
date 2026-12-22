@@ -152,6 +152,7 @@ public class MorphScreen extends Screen {
     private TexturedButton bestiaryTabButton;
     private TexturedButton animalButton;
     private TexturedButton monsterButton;
+    private TexturedButton bossButton;
     private TexturedButton favoriteButton;
 
     /**
@@ -215,7 +216,8 @@ public class MorphScreen extends Screen {
 
         this.animalButton = this.addRenderableWidget(this.createSideButton(SideTab.ANIMAL, 0));
         this.monsterButton = this.addRenderableWidget(this.createSideButton(SideTab.MONSTER, 1));
-        this.favoriteButton = this.addRenderableWidget(this.createSideButton(SideTab.FAVORITES, 2));
+        this.bossButton = this.addRenderableWidget(this.createSideButton(SideTab.BOSS, 2));
+        this.favoriteButton = this.addRenderableWidget(this.createSideButton(SideTab.FAVORITES, 3));
 
         this.reloadDefinitions();
         this.stateSignature = this.computeStateSignature();
@@ -311,7 +313,6 @@ public class MorphScreen extends Screen {
     /**
      * 取或创建用于卡片预览的假实体。
      * <p>
-     * 龙与凋灵这类不适合放进卡片的直接跳过；
      * 结果按形变 id（有定义）或实体 id（无定义）缓存，同一实体的不同变体各自持有预览实体。
      *
      * @param morphId    形变 id，无定义的图鉴生物传 null
@@ -326,7 +327,7 @@ public class MorphScreen extends Screen {
             return this.previews.get(key);
         }
         LivingEntity preview = null;
-        if (type != EntityType.PLAYER && type != EntityType.ENDER_DRAGON && type != EntityType.WITHER && this.minecraft.level != null) {
+        if (this.minecraft != null && type != EntityType.PLAYER && this.minecraft.level != null) {
             preview = EntityDummyPool.get(type, definition == null ? null : definition.variant().orElse(null), this.minecraft.level);
         }
         this.previews.put(key, preview);
@@ -351,6 +352,7 @@ public class MorphScreen extends Screen {
 
         int unlockedAnimals = 0;
         int unlockedMonsters = 0;
+        int unlockedBosses = 0;
         int favoriteCount = 0;
 
         if (this.tab == MorphTab.MORPH) {
@@ -370,6 +372,8 @@ public class MorphScreen extends Screen {
                 boolean current = data.currentMorph().map(id::equals).orElse(false);
                 if (category == MorphCategory.ANIMAL) {
                     unlockedAnimals++;
+                } else if (category == MorphCategory.BOSS) {
+                    unlockedBosses++;
                 } else {
                     unlockedMonsters++;
                 }
@@ -387,7 +391,7 @@ public class MorphScreen extends Screen {
             }
         } else {
             for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
-                if (type == EntityType.PLAYER || type == EntityType.ENDER_DRAGON || type == EntityType.WITHER) {
+                if (type == EntityType.PLAYER) {
                     continue;
                 }
                 List<Map.Entry<ResourceLocation, MorphDefinition>> defs = this.defsByEntity.get(type);
@@ -405,6 +409,8 @@ public class MorphScreen extends Screen {
                     MorphCategory category = MorphApi.defaultCategory(preview);
                     if (category == MorphCategory.ANIMAL) {
                         unlockedAnimals++;
+                    } else if (category == MorphCategory.BOSS) {
+                        unlockedBosses++;
                     } else {
                         unlockedMonsters++;
                     }
@@ -430,6 +436,8 @@ public class MorphScreen extends Screen {
                     MorphCategory category = MorphApi.categoryOf(definition, preview);
                     if (category == MorphCategory.ANIMAL) {
                         unlockedAnimals++;
+                    } else if (category == MorphCategory.BOSS) {
+                        unlockedBosses++;
                     } else {
                         unlockedMonsters++;
                     }
@@ -453,7 +461,7 @@ public class MorphScreen extends Screen {
         if (this.maxScrollRow() <= 0) {
             this.draggingScrollbar = false;
         }
-        this.updateButtonStates(unlockedAnimals, unlockedMonsters, favoriteCount);
+        this.updateButtonStates(unlockedAnimals, unlockedMonsters, unlockedBosses, favoriteCount);
         this.rememberState();
     }
 
@@ -464,9 +472,10 @@ public class MorphScreen extends Screen {
      *
      * @param animalCount  已收录的生物数量
      * @param monsterCount 已收录的怪物数量
+     * @param bossCount    已收录的 Boss 数量
      * @param favoriteCount 收藏数量
      */
-    private void updateButtonStates(int animalCount, int monsterCount, int favoriteCount) {
+    private void updateButtonStates(int animalCount, int monsterCount, int bossCount, int favoriteCount) {
         if (this.morphTabButton == null) {
             return;
         }
@@ -475,6 +484,7 @@ public class MorphScreen extends Screen {
 
         this.animalButton.setSelected(this.side == SideTab.ANIMAL).setSuffix(String.valueOf(animalCount));
         this.monsterButton.setSelected(this.side == SideTab.MONSTER).setSuffix(String.valueOf(monsterCount));
+        this.bossButton.setSelected(this.side == SideTab.BOSS).setSuffix(String.valueOf(bossCount));
         this.favoriteButton.setSelected(this.side == SideTab.FAVORITES).setSuffix(String.valueOf(favoriteCount));
         this.favoriteButton.visible = this.tab == MorphTab.MORPH;
         if (!this.favoriteButton.visible && this.side == SideTab.FAVORITES) {
@@ -895,14 +905,14 @@ public class MorphScreen extends Screen {
      * <p>
      * 优先使用形变定义里 ability.description 写的本地化键或文本；
      * 没写时按技能 id 查内置语言键 transformation.ability.desc.<id>，
-     * 仍找不到时退回技能 id 本身；没有 ability 字段但实体类型命中 has_ability 标签时
-     * 显示通用技能说明，方便数据包只加标签就显示技能提示。
+     * 仍找不到时退回技能 id 本身；没有 ability 字段时返回 null，
+     * 因为只打 has_ability 标签的情况已经有非 Shift 提示行了，不必再写一句空话。
      *
      * @param definition 形变定义
      * @param type       形变对应的实体类型，可为 null
-     * @return 主动技能说明组件
+     * @return 主动技能说明组件，没有具体说明时返回 null
      */
-    private Component abilityDescription(MorphDefinition definition, @Nullable EntityType<?> type) {
+    private @Nullable Component abilityDescription(MorphDefinition definition, @Nullable EntityType<?> type) {
         Optional<AbilitySpec> spec = definition.ability();
         if (spec.isPresent()) {
             if (spec.get().description().isPresent()) {
@@ -914,10 +924,7 @@ public class MorphScreen extends Screen {
             }
             return Component.literal(spec.get().id());
         }
-        if (MorphTraits.hasAbilityHint(type)) {
-            return Component.translatable("transformation.ability.desc.generic");
-        }
-        return Component.translatable("transformation.tooltip.ability");
+        return null;
     }
 
     /**
@@ -1039,9 +1046,12 @@ public class MorphScreen extends Screen {
         if (shiftDown) {
             // 按住 Shift 展开主动技能与被动说明，文本来自 JSON 的本地化键或自动推导的实际特性
             if (hasAbility) {
-                appendDetailGroup(lines, "transformation.tooltip.ability_detail",
-                        "transformation.tooltip.ability_header",
-                        describeEntries(this.abilityDescription(definition, type)), ChatFormatting.GOLD);
+                Component ability = this.abilityDescription(definition, type);
+                if (ability != null) {
+                    appendDetailGroup(lines, "transformation.tooltip.ability_detail",
+                            "transformation.tooltip.ability_header",
+                            describeEntries(ability), ChatFormatting.GOLD);
+                }
             }
             List<Component> passiveDescriptions = new ArrayList<>();
             for (String passive : passiveEntries) {
@@ -1051,12 +1061,11 @@ public class MorphScreen extends Screen {
                     "transformation.tooltip.passive_header", passiveDescriptions, ChatFormatting.LIGHT_PURPLE);
             if (hasExtraAction && type != null) {
                 String actionKey = "transformation.extra_action." + BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
-                Component action = I18n.exists(actionKey)
-                        ? Component.translatable(actionKey)
-                        : Component.translatable("transformation.extra_action.generic");
-                appendDetailGroup(lines, "transformation.tooltip.extra_action_detail",
-                        "transformation.tooltip.extra_action_header",
-                        describeEntries(action), ChatFormatting.YELLOW);
+                if (I18n.exists(actionKey)) {
+                    appendDetailGroup(lines, "transformation.tooltip.extra_action_detail",
+                            "transformation.tooltip.extra_action_header",
+                            describeEntries(Component.translatable(actionKey)), ChatFormatting.YELLOW);
+                }
             }
         } else {
             if (hasAbility) {

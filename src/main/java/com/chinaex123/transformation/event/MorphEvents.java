@@ -9,16 +9,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDrownEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.*;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -49,6 +47,7 @@ public final class MorphEvents {
         NeoForge.EVENT_BUS.addListener(MorphEvents::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onLivingIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(MorphEvents::onMobEffectApplicable);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onServerStopped);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onServerStarted);
@@ -62,6 +61,23 @@ public final class MorphEvents {
     private static void onPlayerTick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player && player.level() instanceof ServerLevel) {
             MorphEnvironment.tick(player);
+            if (MorphTraits.miningFatigueImmune(MorphTraits.currentType(player))
+                    && player.hasEffect(MobEffects.DIG_SLOWDOWN)) {
+                player.removeEffect(MobEffects.DIG_SLOWDOWN);
+            }
+        }
+    }
+
+    /**
+     * 阻止挖掘疲劳免疫形变获得挖掘疲劳。
+     *
+     * @param event 状态效果施加判定事件
+     */
+    private static void onMobEffectApplicable(MobEffectEvent.Applicable event) {
+        if (event.getEntity() instanceof Player player
+                && MobEffects.DIG_SLOWDOWN.equals(event.getEffectInstance().getEffect())
+                && MorphTraits.miningFatigueImmune(MorphTraits.currentType(player))) {
+            event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
         }
     }
 
@@ -203,8 +219,9 @@ public final class MorphEvents {
     }
 
     /**
-     * 生物死亡时处理击杀收录与飘魂特效。
+     * 生物死亡时处理击杀收录、击杀触发被动与飘魂特效。
      * <p>
+     * 击杀触发被动按当前形变的实体类型标签判定，与是否收录该形变无关；
      * 伤害来源没有直接实体时用击杀归属兜底；只有首次收录才提示玩家，
      * 并在配置开启时向死亡位置附近的玩家广播飘魂特效包。
      *
@@ -222,6 +239,11 @@ public final class MorphEvents {
         }
         if (!(killer instanceof ServerPlayer player)) {
             return;
+        }
+        // 击杀触发被动按标签判定，与是否收录该形变无关
+        if (MorphTraits.killRegeneration(MorphTraits.currentType(player))
+                && player.getRandom().nextFloat() < MorphTraits.KILL_REGEN_CHANCE) {
+            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, MorphTraits.KILL_REGEN_TICKS, 0));
         }
         Optional<ResourceLocation> morphId = MorphApi.morphIdFor(level.registryAccess(), victim);
         if (morphId.isEmpty()) {

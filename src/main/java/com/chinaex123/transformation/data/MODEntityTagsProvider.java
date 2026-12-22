@@ -47,6 +47,15 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
     /** 虚拟缓降。 */
     private static final List<EntityType<?>> SLOW_FALLING = List.of(EntityType.CHICKEN);
 
+    /** 水陆两栖速度：陆地移速减半、水中游速提升 50%。 */
+    private static final List<EntityType<?>> AMPHIBIOUS_SPEED = List.of(EntityType.TURTLE);
+
+    /** 免疫挖掘疲劳。 */
+    private static final List<EntityType<?>> MINING_FATIGUE_IMMUNE = List.of(EntityType.AXOLOTL);
+
+    /** 击杀生物后有概率获得生命恢复。 */
+    private static final List<EntityType<?>> KILL_REGENERATION = List.of(EntityType.AXOLOTL);
+
     /** 带 JSON 额外被动说明的内置形变。 */
     private static final List<EntityType<?>> JSON_PASSIVE = List.of(
             EntityType.ARMADILLO, EntityType.AXOLOTL, EntityType.CAMEL, EntityType.CHICKEN);
@@ -74,10 +83,16 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
 
         addAll(MODEntityTags.NIGHT_VISION, NIGHT_VISION);
         addAll(MODEntityTags.SLOW_FALLING, SLOW_FALLING);
+        addAll(MODEntityTags.AMPHIBIOUS_SPEED, AMPHIBIOUS_SPEED);
+        addAll(MODEntityTags.MINING_FATIGUE_IMMUNE, MINING_FATIGUE_IMMUNE);
+        addAll(MODEntityTags.KILL_REGENERATION, KILL_REGENERATION);
 
         Set<EntityType<?>> passive = new LinkedHashSet<>();
         passive.addAll(NIGHT_VISION);
         passive.addAll(SLOW_FALLING);
+        passive.addAll(AMPHIBIOUS_SPEED);
+        passive.addAll(MINING_FATIGUE_IMMUNE);
+        passive.addAll(KILL_REGENERATION);
         passive.addAll(CAN_FLY);
         passive.addAll(DROWNS_ON_LAND);
         passive.addAll(WATER_SENSITIVE);

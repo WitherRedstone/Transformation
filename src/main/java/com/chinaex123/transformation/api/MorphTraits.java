@@ -10,7 +10,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiPredicate;
 
@@ -28,6 +30,27 @@ public final class MorphTraits {
 
     /** 美西螈形变在陆地上的移动输入缩放系数：玩家原移速属性 0.1 乘该系数得到等效 0.05 的陆地慢爬速度。 */
     public static final double AXOLOTL_LAND_SPEED_FACTOR = 0.5D;
+
+    /** 水陆两栖形变在陆地上的移动输入缩放系数：陆地移速减半。 */
+    public static final double AMPHIBIOUS_LAND_SPEED_FACTOR = 0.5D;
+
+    /** 水陆两栖形变在水中的游泳速度倍率：默认 swim_speed 1.0 提升 50% 到 1.5。 */
+    public static final double AMPHIBIOUS_WATER_SPEED_FACTOR = 1.5D;
+
+    /** 骆驼起身动画时长，与原版 CamelAnimation 的 CAMEL_STANDUP 一致。 */
+    public static final int CAMEL_STANDUP_TICKS = 52;
+
+    /** 击杀触发生命恢复的概率：35%。 */
+    public static final float KILL_REGEN_CHANCE = 0.35F;
+
+    /** 击杀触发生命恢复的时长：5 秒，按 20 tick/秒换算。 */
+    public static final int KILL_REGEN_TICKS = 100;
+
+    /** 玩家上一 tick 是否处于骆驼卧姿，用于检测松开潜行的上升沿。 */
+    private static final Map<Integer, Boolean> CAMEL_WAS_SITTING = new HashMap<>();
+
+    /** 玩家骆驼起身动画剩余刻数，按玩家实体 id 索引。 */
+    private static final Map<Integer, Integer> CAMEL_RISE_TICKS = new HashMap<>();
 
     private MorphTraits() {
     }
@@ -97,6 +120,36 @@ public final class MorphTraits {
      */
     public static boolean hasSlowFalling(@Nullable EntityType<?> type) {
         return MODEntityTags.has(type, MODEntityTags.SLOW_FALLING);
+    }
+
+    /**
+     * 判断该生物类型形变后是否拥有水陆两栖速度调整（陆地减速、水中加速）。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 命中 amphibious_speed 标签返回 true
+     */
+    public static boolean hasAmphibiousSpeed(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.AMPHIBIOUS_SPEED);
+    }
+
+    /**
+     * 判断该生物类型形变后是否免疫挖掘疲劳。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 命中 mining_fatigue_immune 标签返回 true
+     */
+    public static boolean miningFatigueImmune(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.MINING_FATIGUE_IMMUNE);
+    }
+
+    /**
+     * 判断该生物类型形变后是否拥有击杀触发生命恢复的被动。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 命中 kill_regeneration 标签返回 true
+     */
+    public static boolean killRegeneration(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.KILL_REGENERATION);
     }
 
     /**
@@ -170,11 +223,47 @@ public final class MorphTraits {
     }
 
     /**
+     * 推进骆驼形变玩家的起身计时器，每 tick 调用一次。
+     * <p>
+     * 玩家松开潜行时启动 52 tick 起身动画，期间仍按卧姿处理碰撞箱并锁定水平移动，
+     * 避免身体还没站起来就能走动。服务端与客户端各自维护一份计时器。
+     *
+     * @param player 玩家实例
+     */
+    public static void tickCamelRise(Player player) {
+        if (currentType(player) != EntityType.CAMEL) {
+            CAMEL_WAS_SITTING.remove(player.getId());
+            CAMEL_RISE_TICKS.remove(player.getId());
+            return;
+        }
+        boolean sitting = player.isShiftKeyDown() && !player.isSpectator() && !player.getAbilities().flying;
+        Boolean previous = CAMEL_WAS_SITTING.get(player.getId());
+        if (previous != null && previous && !sitting) {
+            CAMEL_RISE_TICKS.put(player.getId(), CAMEL_STANDUP_TICKS);
+        }
+        CAMEL_WAS_SITTING.put(player.getId(), sitting);
+        int remaining = CAMEL_RISE_TICKS.getOrDefault(player.getId(), 0);
+        if (remaining > 0) {
+            CAMEL_RISE_TICKS.put(player.getId(), remaining - 1);
+        }
+    }
+
+    /**
+     * 判断骆驼形变玩家是否还在起身动画期间。
+     *
+     * @param player 玩家实例，可为 null
+     * @return 起身动画未结束返回 true
+     */
+    public static boolean isCamelRising(@Nullable Player player) {
+        return player != null && CAMEL_RISE_TICKS.getOrDefault(player.getId(), 0) > 0;
+    }
+
+    /**
      * 汇总该生物类型形变后实际拥有的被动能力本地化键。
      * <p>
      * 根据真实生效的特性标签与类型自动推导，供界面按住 Shift 时展示被动说明，
-     * 顺序固定为夜视、缓降、飞行、火焰免疫、水下呼吸、怕水、日光燃烧、高温融化；
-     * 只打了 has_passive 标签但没有具体条目时用通用说明兜底。
+     * 顺序固定为夜视、缓降、水陆速度、挖掘疲劳免疫、击杀恢复、飞行、火焰免疫、窒息/水下呼吸、怕水、日光燃烧、高温融化；
+     * 岸上窒息标签优先于通用水下呼吸，美西螈的 JSON 说明已覆盖该内容故跳过。
      *
      * @param type 生物实体类型，可为 null
      * @return 被动说明的本地化键列表
@@ -190,6 +279,16 @@ public final class MorphTraits {
         if (hasSlowFalling(type)) {
             keys.add("transformation.passive.slow_falling");
         }
+        if (hasAmphibiousSpeed(type)) {
+            keys.add("transformation.passive.amphibious_land_speed");
+            keys.add("transformation.passive.amphibious_water_speed");
+        }
+        if (miningFatigueImmune(type)) {
+            keys.add("transformation.passive.mining_fatigue_immune");
+        }
+        if (killRegeneration(type)) {
+            keys.add("transformation.passive.kill_regeneration");
+        }
         if (canFly(type)) {
             keys.add("transformation.passive.flight");
         }
@@ -198,7 +297,13 @@ public final class MorphTraits {
         }
         if (neverDrowns(type)) {
             keys.add("transformation.passive.never_drowns");
-        } else if (canBreatheUnderwater(type) && type != EntityType.AXOLOTL) {
+        } else if (drownsOnLand(type)) {
+            // 岸上窒息的水生形变优先显示完整水陆说明，不再重复通用水下呼吸条目；
+            // 美西螈已有 JSON 专属说明覆盖同一内容，跳过避免重复
+            if (type != EntityType.AXOLOTL) {
+                keys.add("transformation.passive.drowns_on_land");
+            }
+        } else if (canBreatheUnderwater(type)) {
             keys.add("transformation.passive.water_breathing");
         }
         if (isSensitiveToWater(type)) {
@@ -210,9 +315,8 @@ public final class MorphTraits {
         if (meltsInHotBiome(type)) {
             keys.add("transformation.passive.melts_in_hot_biome");
         }
-        if (keys.isEmpty() && hasPassiveHint(type)) {
-            keys.add("transformation.passive.generic");
-        }
+        // 只打 has_passive 标签但没有具体说明时不再补通用文案：
+        // 非 Shift 的“该生物拥有被动能力”已经表达了同一件事，Shift 再显示一次是废话
         return keys;
     }
 

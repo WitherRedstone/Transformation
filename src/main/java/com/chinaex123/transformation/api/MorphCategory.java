@@ -18,9 +18,12 @@ public enum MorphCategory implements StringRepresentable {
     ANIMAL("animal", "transformation.category.animal"),
 
     /** 怪物分类，数据包键名为 monster。 */
-    MONSTER("monster", "transformation.category.monster");
+    MONSTER("monster", "transformation.category.monster"),
 
-    /** 用于数据包序列化与反序列化的编解码器，按 {@link #getSerializedName()} 匹配。 */
+    /** Boss 分类，数据包键名为 boss，用于末影龙、凋零等首领生物。 */
+    BOSS("boss", "transformation.category.boss");
+
+    /** 用于数据包序列化与反序列化的编解码器。 */
     public static final Codec<MorphCategory> CODEC = StringRepresentable.fromEnum(MorphCategory::values);
 
     private final String id;

@@ -15,12 +15,17 @@
     "accessor.MobSoundInvoker"
   ],
   "client": [
-    "GuiMixin",
-    "InventoryScreenMixin",
-    "LivingEntityRendererMixin",
-    "RenderTypeMixin",
-    "accessor.AllayHoldingAccessor",
-    "accessor.LivingEntityRendererInvoker"
+    "client.BatModelMixin",
+    "client.ClientPacketListenerMixin",
+    "client.GuiMixin",
+    "client.InventoryScreenMixin",
+    "client.LivingEntityRendererMixin",
+    "client.RenderTypeMixin",
+    "client.TurtleModelMixin",
+    "accessor.client.AllayHoldingAccessor",
+    "accessor.client.BatModelAccessor",
+    "accessor.client.IronGolemAttackAccessor",
+    "accessor.client.LivingEntityRendererInvoker"
   ],
   "injectors": {
     "defaultRequire": 1

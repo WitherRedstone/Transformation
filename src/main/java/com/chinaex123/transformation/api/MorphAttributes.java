@@ -110,6 +110,9 @@ public final class MorphAttributes {
         Map<String, Double> targets = new HashMap<>();
         if (morphType != null) {
             targets.putAll(inheritedTargets(morphType));
+            if (MorphTraits.hasAmphibiousSpeed(morphType)) {
+                targets.put("swim_speed", MorphTraits.AMPHIBIOUS_WATER_SPEED_FACTOR);
+            }
         }
         targets.putAll(overrides);
         apply(entity, targets);

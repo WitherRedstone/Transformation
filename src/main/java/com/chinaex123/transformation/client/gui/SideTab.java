@@ -16,6 +16,9 @@ public enum SideTab {
     /** 怪物分类，只匹配形变分类为 MONSTER 的条目。 */
     MONSTER("transformation.side.monster"),
 
+    /** Boss 分类，只匹配形变分类为 BOSS 的条目。 */
+    BOSS("transformation.side.boss"),
+
     /** 收藏分类，只在形变页可用，由界面单独按收藏标记过滤。 */
     FAVORITES("transformation.side.favorites");
 
@@ -45,10 +48,11 @@ public enum SideTab {
      * 收藏分类不参与此匹配，它的过滤由界面按收藏标记单独处理。
      *
      * @param category 待判断的形变分类
-     * @return 当前按钮为生物或怪物且分类相同时返回 true，否则返回 false
+     * @return 当前按钮为生物、怪物或 Boss 且分类相同时返回 true，否则返回 false
      */
     public boolean matches(MorphCategory category) {
         return (this == ANIMAL && category == MorphCategory.ANIMAL)
-                || (this == MONSTER && category == MorphCategory.MONSTER);
+                || (this == MONSTER && category == MorphCategory.MONSTER)
+                || (this == BOSS && category == MorphCategory.BOSS);
     }
 }

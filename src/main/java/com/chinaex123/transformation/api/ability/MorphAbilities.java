@@ -258,6 +258,8 @@ public final class MorphAbilities {
                 player -> applyEffects(player, params)));
         registerHandler("give_item", params -> new SimpleAbility(200,
                 player -> giveItem(player, params)));
+        registerHandler("drop_item", params -> new SimpleAbility(200,
+                player -> dropItem(player, params)));
 
         // 没有在 JSON 里写 ability 的生物按类型回退到这些默认技能
         TYPE_ABILITIES.put(EntityType.CREEPER, new SimpleAbility(200, MorphAbilities::creeperExplode));
@@ -839,25 +841,60 @@ public final class MorphAbilities {
      * @return 成功给予物品返回 true
      */
     private static boolean giveItem(ServerPlayer player, AbilityParams params) {
-        String itemId = params.getString("item", "");
-        if (itemId == null || itemId.isBlank()) {
+        ItemStack stack = resolveItemStack(params, "give_item");
+        if (stack == null) {
             return false;
         }
-        ResourceLocation id = ResourceLocation.tryParse(itemId);
-        Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
-        if (item == null) {
-            if (WARNED_UNKNOWN_IDS.add("item:" + itemId)) {
-                Transformation.LOGGER.warn("Unknown item '{}' in give_item ability, ignored", itemId);
-            }
-            return false;
-        }
-        int count = Math.clamp(params.getInt("count", 1), 1, 6400);
-        ItemStack stack = new ItemStack(item, count);
         if (!player.getInventory().add(stack)) {
             player.drop(stack, false);
         }
         playAt(player.serverLevel(), player, SoundEvents.ITEM_PICKUP, 1.0F, 1.0F);
         return true;
+    }
+
+    /**
+     * 掉落物品技能，把 JSON 里 params.item 指定的物品直接掉在玩家脚下。
+     * <p>
+     * 与 give_item 共用 item/count 参数解析，但不进背包；技能 id 为 drop_item，
+     * 需要「产出在地上」而不是「塞进背包」的形态改用它。
+     *
+     * @param player 释放技能的玩家
+     * @param params 技能参数
+     * @return 成功掉落返回 true
+     */
+    private static boolean dropItem(ServerPlayer player, AbilityParams params) {
+        ItemStack stack = resolveItemStack(params, "drop_item");
+        if (stack == null) {
+            return false;
+        }
+        player.drop(stack, false);
+        playAt(player.serverLevel(), player, SoundEvents.ITEM_PICKUP, 1.0F, 1.0F);
+        return true;
+    }
+
+    /**
+     * 解析技能参数里的 item 与 count，生成待给予或待掉落的物品堆。
+     *
+     * @param params    技能参数
+     * @param abilityId 技能 id，仅用于未知物品时去重日志
+     * @return 物品堆，物品 id 缺失或无效时返回 null
+     */
+    @Nullable
+    private static ItemStack resolveItemStack(AbilityParams params, String abilityId) {
+        String itemId = params.getString("item", "");
+        if (itemId == null || itemId.isBlank()) {
+            return null;
+        }
+        ResourceLocation id = ResourceLocation.tryParse(itemId);
+        Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+        if (item == null) {
+            if (WARNED_UNKNOWN_IDS.add(abilityId + ":" + itemId)) {
+                Transformation.LOGGER.warn("Unknown item '{}' in {} ability, ignored", itemId, abilityId);
+            }
+            return null;
+        }
+        int count = Math.clamp(params.getInt("count", 1), 1, 6400);
+        return new ItemStack(item, count);
     }
 
     /**
