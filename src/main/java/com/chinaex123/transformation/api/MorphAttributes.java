@@ -112,6 +112,8 @@ public final class MorphAttributes {
             targets.putAll(inheritedTargets(morphType));
             if (MorphTraits.hasAmphibiousSpeed(morphType)) {
                 targets.put("swim_speed", MorphTraits.AMPHIBIOUS_WATER_SPEED_FACTOR);
+            } else if (MorphTraits.fastSwimmer(morphType)) {
+                targets.put("swim_speed", MorphTraits.FAST_SWIMMER_WATER_SPEED_FACTOR);
             }
         }
         targets.putAll(overrides);

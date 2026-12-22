@@ -2,5 +2,20 @@
   "entity": "minecraft:dolphin",
   "category": "animal",
   "xp_points": 100,
+  "ability": {
+    "type": "apply_effects",
+    "description": "transformation.ability.desc.dolphins_grace",
+    "cooldown_ticks": 1200,
+    "params": {
+      "target": "self"
+    },
+    "effects": [
+      {
+        "effect": "minecraft:dolphins_grace",
+        "duration": 600,
+        "amplifier": 0
+      }
+    ]
+  },
   "water_breathing_link": true
 }

@@ -15,6 +15,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ItemLike;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.*;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -61,9 +63,14 @@ public final class MorphEvents {
     private static void onPlayerTick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player && player.level() instanceof ServerLevel) {
             MorphEnvironment.tick(player);
-            if (MorphTraits.miningFatigueImmune(MorphTraits.currentType(player))
-                    && player.hasEffect(MobEffects.DIG_SLOWDOWN)) {
+            EntityType<?> type = MorphTraits.currentType(player);
+            if (MorphTraits.miningFatigueImmune(type) && player.hasEffect(MobEffects.DIG_SLOWDOWN)) {
                 player.removeEffect(MobEffects.DIG_SLOWDOWN);
+            }
+            if (MorphTraits.camelRegeneration(type)
+                    && player.getRandom().nextInt(MorphTraits.CAMEL_REGEN_CHANCE_DENOMINATOR) == 0
+                    && player.getHealth() < player.getMaxHealth()) {
+                player.heal(MorphTraits.CAMEL_REGEN_AMOUNT);
             }
         }
     }
@@ -86,7 +93,8 @@ public final class MorphEvents {
      * <p>
      * 玩家形变为犰狳并潜行蜷缩时，按原版犰狳公式把受到的伤害换算为 (伤害 - 1) / 2，
      * 结果不低于 0；形变玩家对生物造成伤害时进入 15 秒敌意状态，
-     * 期间原本无视玩家的同类生物会恢复正常索敌与反击。
+     * 期间原本无视玩家的同类生物会恢复正常索敌与反击；
+     * 蜜蜂形变命中时另有 30% 概率使目标中毒 30 秒，成功时自身扣半颗心。
      *
      * @param event 生物即将受到伤害事件
      */
@@ -101,6 +109,13 @@ public final class MorphEvents {
                 && player != event.getEntity()
                 && MorphTraits.currentType(player) != null) {
             MorphApi.markHostility(player);
+            EntityType<?> type = MorphTraits.currentType(player);
+            if (event.getAmount() > 0.0F && MorphTraits.poisonOnAttack(type)
+                    && player.getRandom().nextFloat() < MorphTraits.BEE_POISON_CHANCE) {
+                event.getEntity().addEffect(new MobEffectInstance(
+                        MobEffects.POISON, MorphTraits.BEE_POISON_TICKS, 0));
+                player.hurt(player.damageSources().generic(), MorphTraits.BEE_POISON_SELF_DAMAGE);
+            }
         }
     }
 
@@ -244,6 +259,14 @@ public final class MorphEvents {
         if (MorphTraits.killRegeneration(MorphTraits.currentType(player))
                 && player.getRandom().nextFloat() < MorphTraits.KILL_REGEN_CHANCE) {
             player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, MorphTraits.KILL_REGEN_TICKS, 0));
+        }
+        if (MorphTraits.hasFrogTraits(MorphTraits.currentType(player))
+                && victim.getType() == EntityType.MAGMA_CUBE
+                && player.getRandom().nextFloat() < MorphTraits.FROGLIGHT_DROP_CHANCE) {
+            ItemLike froglight = MorphTraits.froglightForMorph(MorphApi.currentMorphId(player).orElse(null));
+            if (froglight != null) {
+                victim.spawnAtLocation(new ItemStack(froglight));
+            }
         }
         Optional<ResourceLocation> morphId = MorphApi.morphIdFor(level.registryAccess(), victim);
         if (morphId.isEmpty()) {

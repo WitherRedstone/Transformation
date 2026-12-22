@@ -7,6 +7,8 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
@@ -45,6 +47,39 @@ public final class MorphTraits {
 
     /** 击杀触发生命恢复的时长：5 秒，按 20 tick/秒换算。 */
     public static final int KILL_REGEN_TICKS = 100;
+
+    /** 蜜蜂攻击命中使目标中毒的概率：30%。 */
+    public static final float BEE_POISON_CHANCE = 0.30F;
+
+    /** 蜜蜂攻击施加的中毒时长：30 秒，按 20 tick/秒换算。 */
+    public static final int BEE_POISON_TICKS = 600;
+
+    /** 蜜蜂成功施加中毒时自身扣除的血量：半颗心。 */
+    public static final float BEE_POISON_SELF_DAMAGE = 1.0F;
+
+    /** 骆驼每游戏刻回复半心的概率分母：1/900。 */
+    public static final int CAMEL_REGEN_CHANCE_DENOMINATOR = 900;
+
+    /** 骆驼每次回复的血量：半颗心。 */
+    public static final float CAMEL_REGEN_AMOUNT = 1.0F;
+
+    /** 猫科形变步行输入倍率：原速 ×1.25。 */
+    public static final double FELINE_WALK_FACTOR = 1.25D;
+
+    /** 猫科形变疾跑输入倍率：原版疾跑已是 ×1.3，这里补到总计 ×1.75。 */
+    public static final double FELINE_SPRINT_FACTOR = 1.75D / 1.3D;
+
+    /** 海豚形变水中游泳速度倍率：默认 swim_speed 1.0 提升 50% 到 1.5。 */
+    public static final double FAST_SWIMMER_WATER_SPEED_FACTOR = 1.5D;
+
+    /** 驴/马/骡形变步行输入倍率：原速 ×1.2。 */
+    public static final double MOUNT_WALK_FACTOR = 1.2D;
+
+    /** 青蛙形变陆地输入倍率：原速 ×0.4，适配原版青蛙慢走动画。 */
+    public static final double FROG_LAND_SPEED_FACTOR = 0.4D;
+
+    /** 青蛙形变击杀岩浆怪掉落对应蛙明灯的概率：25%。 */
+    public static final float FROGLIGHT_DROP_CHANCE = 0.25F;
 
     /** 玩家上一 tick 是否处于骆驼卧姿，用于检测松开潜行的上升沿。 */
     private static final Map<Integer, Boolean> CAMEL_WAS_SITTING = new HashMap<>();
@@ -150,6 +185,65 @@ public final class MorphTraits {
      */
     public static boolean killRegeneration(@Nullable EntityType<?> type) {
         return MODEntityTags.has(type, MODEntityTags.KILL_REGENERATION);
+    }
+
+    /** 判断该生物类型形变后是否攻击命中附带中毒。 */
+    public static boolean poisonOnAttack(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.POISON_ON_ATTACK);
+    }
+
+    /** 判断该生物类型形变后是否缓慢自动回血。 */
+    public static boolean camelRegeneration(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.CAMEL_REGENERATION);
+    }
+
+    /** 判断该生物类型形变后是否拥有猫科三件套被动。 */
+    public static boolean isFeline(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.CAT_TRAITS);
+    }
+
+    /** 判断该生物类型形变后是否在陆地扑腾乱蹦。 */
+    public static boolean flopsOnLand(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.FLOPS_ON_LAND);
+    }
+
+    /** 判断该生物类型形变后是否水中游速提升。 */
+    public static boolean fastSwimmer(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.FAST_SWIMMER);
+    }
+
+    /** 判断该生物类型形变后是否拥有坐骑类移速加成。 */
+    public static boolean hasMountSpeed(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.MOUNT_SPEED);
+    }
+
+    /** 判断该生物类型形变后是否免疫甜浆果丛与细雪负面效果。 */
+    public static boolean hasFoxTerrain(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.FOX_TERRAIN);
+    }
+
+    /** 判断该生物类型形变后是否拥有青蛙陆地动作与蛙明灯掉落。 */
+    public static boolean hasFrogTraits(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.FROG_TRAITS);
+    }
+
+    /**
+     * 按当前形变 id 返回对应变体的蛙明灯。
+     *
+     * @param morphId 当前形变 id，可为 null
+     * @return 温带/温暖/寒冷青蛙对应的蛙明灯，其他形态返回 null
+     */
+    @Nullable
+    public static ItemLike froglightForMorph(@Nullable ResourceLocation morphId) {
+        if (morphId == null) {
+            return null;
+        }
+        return switch (morphId.getPath()) {
+            case "frog" -> Items.VERDANT_FROGLIGHT;
+            case "frog_warm" -> Items.OCHRE_FROGLIGHT;
+            case "frog_cold" -> Items.PEARLESCENT_FROGLIGHT;
+            default -> null;
+        };
     }
 
     /**
@@ -262,7 +356,7 @@ public final class MorphTraits {
      * 汇总该生物类型形变后实际拥有的被动能力本地化键。
      * <p>
      * 根据真实生效的特性标签与类型自动推导，供界面按住 Shift 时展示被动说明，
-     * 顺序固定为夜视、缓降、水陆速度、挖掘疲劳免疫、击杀恢复、飞行、火焰免疫、窒息/水下呼吸、怕水、日光燃烧、高温融化；
+     * 顺序固定为夜视、缓降、水陆速度、挖掘疲劳免疫、击杀恢复、攻击中毒、骆驼回血、猫科三项、海豚游速、坐骑移速、狐狸地形、青蛙陆地动作、飞行、火焰免疫、窒息/水下呼吸、怕水、日光燃烧、高温融化；
      * 岸上窒息标签优先于通用水下呼吸，美西螈的 JSON 说明已覆盖该内容故跳过。
      *
      * @param type 生物实体类型，可为 null
@@ -288,6 +382,30 @@ public final class MorphTraits {
         }
         if (killRegeneration(type)) {
             keys.add("transformation.passive.kill_regeneration");
+        }
+        if (poisonOnAttack(type)) {
+            keys.add("transformation.passive.bee_poison_attack");
+        }
+        if (camelRegeneration(type)) {
+            keys.add("transformation.passive.camel_regeneration");
+        }
+        if (isFeline(type)) {
+            keys.add("transformation.passive.feline_repel");
+            keys.add("transformation.passive.feline_see_invisible");
+            keys.add("transformation.passive.feline_speed");
+        }
+        if (fastSwimmer(type)) {
+            keys.add("transformation.passive.fast_swimmer");
+        }
+        if (hasMountSpeed(type)) {
+            keys.add("transformation.passive.mount_speed");
+        }
+        if (hasFoxTerrain(type)) {
+            keys.add("transformation.passive.fox_terrain");
+        }
+        if (hasFrogTraits(type)) {
+            keys.add("transformation.passive.frog_land_slow");
+            keys.add("transformation.passive.frog_tongue");
         }
         if (canFly(type)) {
             keys.add("transformation.passive.flight");
@@ -454,6 +572,9 @@ public final class MorphTraits {
             return false;
         }
         if (type == mob.getType()) {
+            return true;
+        }
+        if (isFeline(type) && (mob.getType() == EntityType.CREEPER || mob.getType() == EntityType.PHANTOM)) {
             return true;
         }
         for (BiPredicate<Mob, Player> rule : TRUCE_RULES) {

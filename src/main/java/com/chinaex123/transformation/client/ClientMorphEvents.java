@@ -19,12 +19,15 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.animal.Fox;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.camel.Camel;
@@ -281,6 +284,16 @@ public final class ClientMorphEvents {
         dummy.zo = player.zo;
         dummy.setDeltaMovement(player.getDeltaMovement());
         dummy.setOnGround(player.onGround());
+        if (MorphTraits.flopsOnLand(dummy.getType()) && player.onGround() && !player.isInWater()
+                && !player.isSpectator()) {
+            // 原版鱼在陆地靠 aiStep 随机起跳并播放扑腾声；假实体不跑 aiStep，这里按 tick 复刻位置和音效
+            float hop = Math.abs(Mth.sin(player.tickCount * 0.6F)) * 0.12F;
+            dummy.setPos(player.getX(), player.getY() + hop, player.getZ());
+            dummy.setOnGround(false);
+            if (player.tickCount % 20 == 0) {
+                dummy.playSound(flopSound(dummy.getType()), 0.35F, 1.0F);
+            }
+        }
         dummy.setYRot(player.getYRot());
         dummy.setXRot(player.getXRot());
         dummy.yRotO = player.yRotO;
@@ -297,7 +310,7 @@ public final class ClientMorphEvents {
         dummy.walkAnimation.speed = player.walkAnimation.speed;
         dummy.walkAnimation.position = player.walkAnimation.position;
         ((EntityWaterAccessor) dummy).transformation$setWasTouchingWater(player.isInWater());
-        if (dummy instanceof Allay) {
+        if (dummy instanceof Allay || dummy instanceof Fox) {
             dummy.setItemInHand(InteractionHand.MAIN_HAND, player.getMainHandItem());
         }
         Pose pose = player.getPose();
@@ -316,5 +329,27 @@ public final class ClientMorphEvents {
         dummy.hurtTime = player.hurtTime;
         dummy.hurtDuration = player.hurtDuration;
         dummy.deathTime = player.deathTime;
+    }
+
+    /**
+     * 取对应鱼类的原版扑腾音效。
+     *
+     * @param type 鱼类实体类型
+     * @return 该类型的扑腾音效，未命中时退回鳕鱼扑腾声
+     */
+    private static SoundEvent flopSound(EntityType<?> type) {
+        if (type == EntityType.SALMON) {
+            return SoundEvents.SALMON_FLOP;
+        }
+        if (type == EntityType.PUFFERFISH) {
+            return SoundEvents.PUFFER_FISH_FLOP;
+        }
+        if (type == EntityType.TROPICAL_FISH) {
+            return SoundEvents.TROPICAL_FISH_FLOP;
+        }
+        if (type == EntityType.TADPOLE) {
+            return SoundEvents.TADPOLE_FLOP;
+        }
+        return SoundEvents.COD_FLOP;
     }
 }

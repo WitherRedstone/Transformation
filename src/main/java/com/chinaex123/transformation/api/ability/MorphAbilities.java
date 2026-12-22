@@ -846,7 +846,7 @@ public final class MorphAbilities {
             return false;
         }
         if (!player.getInventory().add(stack)) {
-            player.drop(stack, false);
+            player.spawnAtLocation(stack);
         }
         playAt(player.serverLevel(), player, SoundEvents.ITEM_PICKUP, 1.0F, 1.0F);
         return true;
@@ -867,7 +867,7 @@ public final class MorphAbilities {
         if (stack == null) {
             return false;
         }
-        player.drop(stack, false);
+        player.spawnAtLocation(stack);
         playAt(player.serverLevel(), player, SoundEvents.ITEM_PICKUP, 1.0F, 1.0F);
         return true;
     }

@@ -42,6 +42,30 @@ public final class MODEntityTags {
     /** 形变后每次击杀生物都有概率获得生命恢复的生物标签。 */
     public static final TagKey<EntityType<?>> KILL_REGENERATION = tag("kill_regeneration");
 
+    /** 形变后攻击命中时有概率使目标中毒并自伤的生物标签。 */
+    public static final TagKey<EntityType<?>> POISON_ON_ATTACK = tag("poison_on_attack");
+
+    /** 形变后每游戏刻有概率缓慢回血的生物标签。 */
+    public static final TagKey<EntityType<?>> CAMEL_REGENERATION = tag("camel_regeneration");
+
+    /** 形变后驱赶苦力怕与幻翼、可见隐身生物并提升移速的猫科标签。 */
+    public static final TagKey<EntityType<?>> CAT_TRAITS = tag("cat_traits");
+
+    /** 形变后在陆地扑腾乱蹦的鱼类标签。 */
+    public static final TagKey<EntityType<?>> FLOPS_ON_LAND = tag("flops_on_land");
+
+    /** 形变后水中游速提升的生物标签。 */
+    public static final TagKey<EntityType<?>> FAST_SWIMMER = tag("fast_swimmer");
+
+    /** 形变后步行移速提升 20% 的坐骑类标签。 */
+    public static final TagKey<EntityType<?>> MOUNT_SPEED = tag("mount_speed");
+
+    /** 形变后免疫甜浆果丛与细雪负面效果的狐狸标签。 */
+    public static final TagKey<EntityType<?>> FOX_TERRAIN = tag("fox_terrain");
+
+    /** 形变后陆地慢走、腮部鼓动、潜行伸舌的青蛙标签。 */
+    public static final TagKey<EntityType<?>> FROG_TRAITS = tag("frog_traits");
+
     /** 详情界面显示“该生物拥有被动能力”的生物标签，新增形变只需加入该标签即可显示。 */
     public static final TagKey<EntityType<?>> HAS_PASSIVE = tag("has_passive");
 

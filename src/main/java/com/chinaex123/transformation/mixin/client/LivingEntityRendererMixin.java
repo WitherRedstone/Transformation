@@ -1,7 +1,9 @@
 package com.chinaex123.transformation.mixin.client;
 
+import com.chinaex123.transformation.api.MorphTraits;
 import com.chinaex123.transformation.client.render.PreviewRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -14,6 +16,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -33,6 +36,23 @@ public abstract class LivingEntityRendererMixin {
     /** 每个模型实例根节点在默认姿态下的 y 值，记录于首次渲染、setupAnim 执行之前。 */
     @Unique
     private static final Map<HierarchicalModel<?>, Float> transformation$restRootY = new WeakHashMap<>();
+
+    /**
+     * 猫科形变可见隐身生物。
+     * <p>
+     * 只改本地渲染判定，不碰隐身效果的同步状态；本地玩家未形变或不是猫科时完全交回原版。
+     *
+     * @param entity 正在渲染的生物
+     * @param cir    返回回调，命中猫科形变时写入 true
+     */
+    @Inject(method = "isBodyVisible", at = @At("HEAD"), cancellable = true)
+    private void transformation$seeInvisible(LivingEntity entity, CallbackInfoReturnable<Boolean> cir) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && MorphTraits.isFeline(MorphTraits.currentType(minecraft.player))
+                && entity.isInvisible()) {
+            cir.setReturnValue(true);
+        }
+    }
 
     /**
      * 在首次渲染时记录根节点默认高度。

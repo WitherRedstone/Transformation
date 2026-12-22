@@ -57,7 +57,8 @@ public abstract class LivingEntityTraitsMixin {
      * 犰狳蜷缩或骆驼卧下时把水平输入清零，只保留竖直分量，
      * 这样行走、游泳、飞行都无法主动位移，重力与落地仍正常；
      * 美西螈在陆地上把水平输入乘 AXOLOTL_LAND_SPEED_FACTOR 回落到原版的慢爬速度，
-     * 水中不缩放，靠数据包里的 swim_speed 属性放大水中加速度快速游动。
+     * 水陆两栖形变陆地减半、青蛙陆地 ×0.4；猫科形变陆地步行 ×1.25、疾跑补到总计 ×1.75；
+     * 驴/马/骡 ×1.2；海豚在水中 ×1.5，其他水中形变不缩放，靠数据包里的 swim_speed 属性放大水中加速度。
      *
      * @param travelVector 原始移动输入向量
      * @return 按形变规则缩放或清零水平分量后的向量
@@ -71,13 +72,23 @@ public abstract class LivingEntityTraitsMixin {
                 || MorphTraits.isCamelRising(player)) {
             return new Vec3(0.0D, travelVector.y, 0.0D);
         }
-        if (!player.isInWaterOrBubble() && !player.getAbilities().flying && !player.isFallFlying()) {
+        if (!player.getAbilities().flying && !player.isFallFlying()) {
             EntityType<?> type = MorphTraits.currentType(player);
             double factor = 1.0D;
-            if (MorphTraits.isAxolotl(player)) {
+            if (player.isInWaterOrBubble()) {
+                if (MorphTraits.fastSwimmer(type)) {
+                    factor = MorphTraits.FAST_SWIMMER_WATER_SPEED_FACTOR;
+                }
+            } else if (MorphTraits.isAxolotl(player)) {
                 factor = MorphTraits.AXOLOTL_LAND_SPEED_FACTOR;
             } else if (MorphTraits.hasAmphibiousSpeed(type)) {
                 factor = MorphTraits.AMPHIBIOUS_LAND_SPEED_FACTOR;
+            } else if (MorphTraits.hasFrogTraits(type)) {
+                factor = MorphTraits.FROG_LAND_SPEED_FACTOR;
+            } else if (MorphTraits.isFeline(type)) {
+                factor = player.isSprinting() ? MorphTraits.FELINE_SPRINT_FACTOR : MorphTraits.FELINE_WALK_FACTOR;
+            } else if (MorphTraits.hasMountSpeed(type)) {
+                factor = MorphTraits.MOUNT_WALK_FACTOR;
             }
             if (factor != 1.0D) {
                 return new Vec3(travelVector.x * factor, travelVector.y, travelVector.z * factor);

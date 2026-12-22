@@ -2,5 +2,14 @@
   "entity": "minecraft:chicken",
   "category": "animal",
   "xp_points": 100,
+  "ability": {
+    "type": "drop_item",
+    "description": "transformation.ability.desc.chicken_egg",
+    "cooldown_ticks": 7200,
+    "params": {
+      "item": "minecraft:egg",
+      "count": 1
+    }
+  },
   "passive": "transformation.passive.slow_falling"
 }

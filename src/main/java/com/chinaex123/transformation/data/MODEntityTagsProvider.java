@@ -56,14 +56,40 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
     /** 击杀生物后有概率获得生命恢复。 */
     private static final List<EntityType<?>> KILL_REGENERATION = List.of(EntityType.AXOLOTL);
 
+    /** 攻击命中后概率使目标中毒并自伤。 */
+    private static final List<EntityType<?>> POISON_ON_ATTACK = List.of(EntityType.BEE);
+
+    /** 每游戏刻有概率缓慢回血。 */
+    private static final List<EntityType<?>> CAMEL_REGENERATION = List.of(EntityType.CAMEL);
+
+    /** 猫科三件套：驱赶苦力怕与幻翼、可见隐身生物、提升移速。 */
+    private static final List<EntityType<?>> CAT_TRAITS = List.of(EntityType.CAT, EntityType.OCELOT);
+
+    /** 陆地扑腾乱蹦的鱼类。 */
+    private static final List<EntityType<?>> FLOPS_ON_LAND = List.of(
+            EntityType.COD, EntityType.PUFFERFISH, EntityType.SALMON, EntityType.TROPICAL_FISH, EntityType.TADPOLE);
+
+    /** 水中游速提升 50%。 */
+    private static final List<EntityType<?>> FAST_SWIMMER = List.of(EntityType.DOLPHIN);
+
+    /** 步行移速提升 20%。 */
+    private static final List<EntityType<?>> MOUNT_SPEED = List.of(
+            EntityType.DONKEY, EntityType.HORSE, EntityType.MULE);
+
+    /** 甜浆果丛与细雪免负面效果。 */
+    private static final List<EntityType<?>> FOX_TERRAIN = List.of(EntityType.FOX);
+
+    /** 青蛙陆地慢走与动画、蛙明灯掉落。 */
+    private static final List<EntityType<?>> FROG_TRAITS = List.of(EntityType.FROG);
+
     /** 带 JSON 额外被动说明的内置形变。 */
     private static final List<EntityType<?>> JSON_PASSIVE = List.of(
             EntityType.ARMADILLO, EntityType.AXOLOTL, EntityType.CAMEL, EntityType.CHICKEN);
 
     /** 带技能的内置形变，按实体类型去重。 */
     private static final List<EntityType<?>> HAS_ABILITY = List.of(
-            EntityType.ARMADILLO, EntityType.AXOLOTL, EntityType.BLAZE, EntityType.COW,
-            EntityType.CREEPER, EntityType.ENDERMAN, EntityType.ENDERMITE, EntityType.EVOKER,
+            EntityType.ARMADILLO, EntityType.AXOLOTL, EntityType.BLAZE, EntityType.CHICKEN, EntityType.COW,
+            EntityType.CREEPER, EntityType.DOLPHIN, EntityType.ENDERMAN, EntityType.ENDERMITE, EntityType.EVOKER,
             EntityType.GHAST, EntityType.LLAMA, EntityType.SNOW_GOLEM, EntityType.TRADER_LLAMA,
             EntityType.WARDEN, EntityType.WITCH);
 
@@ -86,6 +112,14 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
         addAll(MODEntityTags.AMPHIBIOUS_SPEED, AMPHIBIOUS_SPEED);
         addAll(MODEntityTags.MINING_FATIGUE_IMMUNE, MINING_FATIGUE_IMMUNE);
         addAll(MODEntityTags.KILL_REGENERATION, KILL_REGENERATION);
+        addAll(MODEntityTags.POISON_ON_ATTACK, POISON_ON_ATTACK);
+        addAll(MODEntityTags.CAMEL_REGENERATION, CAMEL_REGENERATION);
+        addAll(MODEntityTags.CAT_TRAITS, CAT_TRAITS);
+        addAll(MODEntityTags.FLOPS_ON_LAND, FLOPS_ON_LAND);
+        addAll(MODEntityTags.FAST_SWIMMER, FAST_SWIMMER);
+        addAll(MODEntityTags.MOUNT_SPEED, MOUNT_SPEED);
+        addAll(MODEntityTags.FOX_TERRAIN, FOX_TERRAIN);
+        addAll(MODEntityTags.FROG_TRAITS, FROG_TRAITS);
 
         Set<EntityType<?>> passive = new LinkedHashSet<>();
         passive.addAll(NIGHT_VISION);
@@ -93,6 +127,13 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
         passive.addAll(AMPHIBIOUS_SPEED);
         passive.addAll(MINING_FATIGUE_IMMUNE);
         passive.addAll(KILL_REGENERATION);
+        passive.addAll(POISON_ON_ATTACK);
+        passive.addAll(CAMEL_REGENERATION);
+        passive.addAll(CAT_TRAITS);
+        passive.addAll(FAST_SWIMMER);
+        passive.addAll(MOUNT_SPEED);
+        passive.addAll(FOX_TERRAIN);
+        passive.addAll(FROG_TRAITS);
         passive.addAll(CAN_FLY);
         passive.addAll(DROWNS_ON_LAND);
         passive.addAll(WATER_SENSITIVE);
@@ -107,6 +148,7 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
         addAll(MODEntityTags.HAS_ABILITY, HAS_ABILITY);
 
         tag(MODEntityTags.HAS_EXTRA_ACTION).add(EntityType.ALLAY);
+        tag(MODEntityTags.HAS_EXTRA_ACTION).add(EntityType.FOX);
     }
 
     private void addAll(net.minecraft.tags.TagKey<EntityType<?>> key, java.util.Collection<EntityType<?>> types) {

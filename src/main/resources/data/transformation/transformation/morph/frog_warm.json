@@ -4,6 +4,7 @@
   "name_color": "#D96B4A",
   "category": "animal",
   "xp_points": 100,
+  "passive": "transformation.passive.frog_light_warm",
   "variant": {
     "variant": "minecraft:warm"
   }

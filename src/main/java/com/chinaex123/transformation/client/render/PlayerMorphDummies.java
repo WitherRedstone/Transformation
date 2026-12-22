@@ -14,6 +14,7 @@ import net.minecraft.world.entity.animal.*;
 import net.minecraft.world.entity.animal.armadillo.Armadillo;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
 import net.minecraft.world.entity.animal.camel.Camel;
+import net.minecraft.world.entity.animal.frog.Frog;
 import net.minecraft.world.entity.animal.sniffer.Sniffer;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.monster.warden.Warden;
@@ -59,6 +60,12 @@ public final class PlayerMorphDummies {
 
     /** 悦灵感知唱片机播放的最大距离，与原版 JUKEBOX_PLAY 游戏事件通知半径一致。 */
     private static final double ALLAY_JUKEBOX_RANGE = 10.0D;
+
+    /** 青蛙腮部鼓动动画的周期：每 10 秒触发一次。 */
+    private static final int FROG_CROAK_PERIOD = 200;
+
+    /** 青蛙腮部鼓动动画的持续刻数，略短于原版 FROG_CROAK 的 3 秒。 */
+    private static final int FROG_CROAK_TICKS = 60;
 
     /** 监守者嗅探动画 WARDEN_SNIFF 的单次时长，4.16 秒。 */
     private static final long WARDEN_SNIFF_MILLIS = 4160L;
@@ -195,6 +202,9 @@ public final class PlayerMorphDummies {
             }
             if (dummy instanceof Fox fox) {
                 tickFoxCrouch(fox, player);
+            }
+            if (dummy instanceof Frog frog) {
+                tickFrog(frog, player);
             }
             if (dummy instanceof Axolotl axolotl) {
                 tickAxolotl(axolotl, player);
@@ -463,6 +473,20 @@ public final class PlayerMorphDummies {
         if (fox.isCrouching() != crouching) {
             fox.setIsCrouching(crouching);
         }
+    }
+
+    /**
+     * 推进青蛙形变假实体的常态腮部鼓动、潜行伸舌与水中待机动画。
+     *
+     * @param frog   青蛙形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickFrog(Frog frog, Player player) {
+        int phase = Math.floorMod(player.tickCount, FROG_CROAK_PERIOD);
+        frog.croakAnimationState.animateWhen(phase < FROG_CROAK_TICKS, player.tickCount);
+        frog.tongueAnimationState.animateWhen(isSneakPose(player), player.tickCount);
+        frog.swimIdleAnimationState.animateWhen(
+                player.isInWaterOrBubble() && !player.walkAnimation.isMoving(), player.tickCount);
     }
 
     /**

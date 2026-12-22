@@ -5,9 +5,12 @@
   "mixins": [
     "EntityTraitsMixin",
     "LivingEntityTraitsMixin",
+    "MobFleeFelineMixin",
     "MobTargetTruceMixin",
     "NearestAttackableTargetGoalTruceMixin",
     "PlayerTraitsMixin",
+    "PowderSnowBlockMixin",
+    "SweetBerryBushBlockMixin",
     "TargetGoalTruceMixin",
     "accessor.EntitySoundInvoker",
     "accessor.EntityWaterAccessor",
@@ -17,6 +20,7 @@
   "client": [
     "client.BatModelMixin",
     "client.ClientPacketListenerMixin",
+    "client.FoxModelMixin",
     "client.GuiMixin",
     "client.InventoryScreenMixin",
     "client.LivingEntityRendererMixin",
@@ -24,6 +28,7 @@
     "client.TurtleModelMixin",
     "accessor.client.AllayHoldingAccessor",
     "accessor.client.BatModelAccessor",
+    "accessor.client.FoxModelAccessor",
     "accessor.client.IronGolemAttackAccessor",
     "accessor.client.LivingEntityRendererInvoker"
   ],
