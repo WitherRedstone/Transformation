@@ -1,5 +1,18 @@
 {
   "entity": "minecraft:armadillo",
   "category": "animal",
-  "xp_points": 100
+  "xp_points": 100,
+  "ability": {
+    "type": "give_item",
+    "description": "transformation.ability.desc.armadillo_scute",
+    "cooldown_ticks": 3600,
+    "params": {
+      "item": "minecraft:armadillo_scute",
+      "count": 1
+    }
+  },
+  "passive": "transformation.passive.armadillo_curl",
+  "attributes": {
+    "movement_speed": 0.077
+  }
 }

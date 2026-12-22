@@ -895,12 +895,14 @@ public class MorphScreen extends Screen {
      * <p>
      * 优先使用形变定义里 ability.description 写的本地化键或文本；
      * 没写时按技能 id 查内置语言键 transformation.ability.desc.<id>，
-     * 仍找不到时退回技能 id 本身；旧数据包没有 ability 字段时退回通用技能提示。
+     * 仍找不到时退回技能 id 本身；没有 ability 字段但实体类型命中 has_ability 标签时
+     * 显示通用技能说明，方便数据包只加标签就显示技能提示。
      *
      * @param definition 形变定义
+     * @param type       形变对应的实体类型，可为 null
      * @return 主动技能说明组件
      */
-    private Component abilityDescription(MorphDefinition definition) {
+    private Component abilityDescription(MorphDefinition definition, @Nullable EntityType<?> type) {
         Optional<AbilitySpec> spec = definition.ability();
         if (spec.isPresent()) {
             if (spec.get().description().isPresent()) {
@@ -911,6 +913,9 @@ public class MorphScreen extends Screen {
                 return Component.translatable(key);
             }
             return Component.literal(spec.get().id());
+        }
+        if (MorphTraits.hasAbilityHint(type)) {
+            return Component.translatable("transformation.ability.desc.generic");
         }
         return Component.translatable("transformation.tooltip.ability");
     }
@@ -929,6 +934,49 @@ public class MorphScreen extends Screen {
             return Component.translatable(raw);
         }
         return Component.literal(raw);
+    }
+
+    /**
+     * 把一条说明拆成多个条目，便于逐行展示。
+     * <p>
+     * 中文分号、英文分号、顿号、竖线和换行都视为分隔符，单个说明保持原样。
+     * 语言键先取当前语言的译文再拆，因此数据包作者只要用分号写多段说明即可自动分行。
+     *
+     * @param text 已经解析好的说明组件
+     * @return 拆分后的条目列表，至少一条
+     */
+    private static List<Component> describeEntries(Component text) {
+        String value = text.getString();
+        List<Component> entries = new ArrayList<>();
+        for (String part : value.split("[；;、|\\n]+")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                entries.add(Component.literal(trimmed));
+            }
+        }
+        if (entries.isEmpty()) {
+            entries.add(Component.literal(value));
+        }
+        return entries;
+    }
+
+    /**
+     * 向提示框追加一组说明。只有一条时沿用「标题：内容」单行格式，
+     * 多条时改成标题单独一行、每条内容前面加「- 」各占一行。
+     */
+    private static void appendDetailGroup(List<Component> lines, String inlineKey, String headerKey,
+                                          List<Component> entries, ChatFormatting color) {
+        if (entries.isEmpty()) {
+            return;
+        }
+        if (entries.size() == 1) {
+            lines.add(Component.translatable(inlineKey, entries.get(0)).withStyle(color));
+            return;
+        }
+        lines.add(Component.translatable(headerKey).withStyle(color));
+        for (Component entry : entries) {
+            lines.add(Component.literal("- ").append(entry).withStyle(color));
+        }
     }
 
     /**
@@ -971,10 +1019,13 @@ public class MorphScreen extends Screen {
                 lines.add(Component.translatable("transformation.tooltip.kills_shift").withStyle(ChatFormatting.DARK_GRAY));
             }
         }
-        boolean hasAbility = MorphAbilities.has(definition);
+        EntityType<?> type = definition.entityType();
+        // 技能提示同时认 JSON 的 ability 与 has_ability 标签，新增形变只加标签也能显示
+        boolean hasAbility = MorphAbilities.has(definition) || MorphTraits.hasAbilityHint(type);
+        boolean hasExtraAction = MorphTraits.hasExtraActionHint(type);
         List<String> passiveEntries = new ArrayList<>();
-        if (definition.entityType() != null) {
-            for (String key : MorphTraits.passiveKeys(definition.entityType())) {
+        if (type != null) {
+            for (String key : MorphTraits.passiveKeys(type)) {
                 if (!passiveEntries.contains(key)) {
                     passiveEntries.add(key);
                 }
@@ -988,12 +1039,24 @@ public class MorphScreen extends Screen {
         if (shiftDown) {
             // 按住 Shift 展开主动技能与被动说明，文本来自 JSON 的本地化键或自动推导的实际特性
             if (hasAbility) {
-                lines.add(Component.translatable("transformation.tooltip.ability_detail",
-                        this.abilityDescription(definition)).withStyle(ChatFormatting.GOLD));
+                appendDetailGroup(lines, "transformation.tooltip.ability_detail",
+                        "transformation.tooltip.ability_header",
+                        describeEntries(this.abilityDescription(definition, type)), ChatFormatting.GOLD);
             }
+            List<Component> passiveDescriptions = new ArrayList<>();
             for (String passive : passiveEntries) {
-                lines.add(Component.translatable("transformation.tooltip.passive_detail",
-                        describeText(passive)).withStyle(ChatFormatting.LIGHT_PURPLE));
+                passiveDescriptions.addAll(describeEntries(describeText(passive)));
+            }
+            appendDetailGroup(lines, "transformation.tooltip.passive_detail",
+                    "transformation.tooltip.passive_header", passiveDescriptions, ChatFormatting.LIGHT_PURPLE);
+            if (hasExtraAction && type != null) {
+                String actionKey = "transformation.extra_action." + BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
+                Component action = I18n.exists(actionKey)
+                        ? Component.translatable(actionKey)
+                        : Component.translatable("transformation.extra_action.generic");
+                appendDetailGroup(lines, "transformation.tooltip.extra_action_detail",
+                        "transformation.tooltip.extra_action_header",
+                        describeEntries(action), ChatFormatting.YELLOW);
             }
         } else {
             if (hasAbility) {
@@ -1002,12 +1065,16 @@ public class MorphScreen extends Screen {
             if (!passiveEntries.isEmpty()) {
                 lines.add(Component.translatable("transformation.tooltip.passive_hint").withStyle(ChatFormatting.AQUA));
             }
-            if (hasAbility || !passiveEntries.isEmpty()) {
-                lines.add(Component.translatable("transformation.tooltip.detail_hint").withStyle(ChatFormatting.DARK_GRAY));
+            if (hasExtraAction) {
+                lines.add(Component.translatable("transformation.tooltip.extra_action").withStyle(ChatFormatting.AQUA));
             }
         }
+        boolean showDetailHint = !shiftDown && (hasAbility || !passiveEntries.isEmpty() || hasExtraAction);
         if (!entry.unlocked()) {
             lines.add(Component.translatable("transformation.tooltip.locked").withStyle(ChatFormatting.DARK_GRAY));
+            if (showDetailHint) {
+                lines.add(Component.translatable("transformation.tooltip.detail_hint").withStyle(ChatFormatting.DARK_GRAY));
+            }
             return lines;
         }
 
@@ -1041,6 +1108,9 @@ public class MorphScreen extends Screen {
             lines.add(Component.translatable(entry.favorite()
                     ? "transformation.tooltip.hint_unfavorite"
                     : "transformation.tooltip.hint_favorite").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        if (showDetailHint) {
+            lines.add(Component.translatable("transformation.tooltip.detail_hint").withStyle(ChatFormatting.DARK_GRAY));
         }
         return lines;
     }

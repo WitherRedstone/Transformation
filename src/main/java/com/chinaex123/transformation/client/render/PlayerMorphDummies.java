@@ -1,14 +1,26 @@
 package com.chinaex123.transformation.client.render;
 
+import com.chinaex123.transformation.mixin.accessor.AllayHoldingAccessor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.Chicken;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ambient.Bat;
+import net.minecraft.world.entity.animal.*;
+import net.minecraft.world.entity.animal.armadillo.Armadillo;
+import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.camel.Camel;
+import net.minecraft.world.entity.animal.sniffer.Sniffer;
+import net.minecraft.world.entity.monster.Shulker;
+import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -34,6 +46,30 @@ public final class PlayerMorphDummies {
 
     /** 玩家实体 id 到假实体条目的映射。 */
     private static final Map<Integer, Entry> ENTRIES = new HashMap<>();
+
+    /** 骆驼形变卧下/起立动画的起始刻与方向，按玩家实体 id 索引。 */
+    private static final Map<Integer, CamelPose> CAMEL_POSES = new HashMap<>();
+
+    /** 悦灵形变当前是否应跳舞的缓存，按玩家实体 id 索引，每 10 刻重查一次附近唱片机。 */
+    private static final Map<Integer, Boolean> ALLAY_DANCING = new HashMap<>();
+
+    /** 悦灵感知唱片机播放的最大距离，与原版 JUKEBOX_PLAY 游戏事件通知半径一致。 */
+    private static final double ALLAY_JUKEBOX_RANGE = 10.0D;
+
+    /** 监守者嗅探动画 WARDEN_SNIFF 的单次时长，4.16 秒。 */
+    private static final long WARDEN_SNIFF_MILLIS = 4160L;
+
+    /** 嗅探兽长嗅探动画 SNIFFER_LONGSNIFF 的单次时长，1 秒。 */
+    private static final long SNIFFER_SNIFF_MILLIS = 1000L;
+
+    /**
+     * 骆驼姿态计时。
+     *
+     * @param startTick 进入当前姿态时的假实体 tickCount
+     * @param sitting   当前是否处于卧下姿态
+     */
+    private record CamelPose(long startTick, boolean sitting) {
+    }
 
     private PlayerMorphDummies() {
     }
@@ -87,6 +123,8 @@ public final class PlayerMorphDummies {
             Entity entity = level.getEntity(entry.getKey());
             if (!(entity instanceof Player player) || player.level() != level) {
                 iterator.remove();
+                CAMEL_POSES.remove(entry.getKey());
+                ALLAY_DANCING.remove(entry.getKey());
             }
         }
     }
@@ -108,12 +146,440 @@ public final class PlayerMorphDummies {
             }
             LivingEntity dummy = entry.dummy();
             dummy.tickCount = player.tickCount;
-            float speed = player.walkAnimation.speed();
-            dummy.walkAnimation.setSpeed(speed);
-            dummy.walkAnimation.update(speed, 1.0F);
+            dummy.walkAnimation.speedOld = player.walkAnimation.speedOld;
+            dummy.walkAnimation.speed = player.walkAnimation.speed;
+            dummy.walkAnimation.position = player.walkAnimation.position;
             if (dummy instanceof Chicken chicken) {
                 tickChickenWings(chicken, player);
             }
+            if (dummy instanceof Parrot parrot) {
+                tickParrotWings(parrot, player);
+                tickTamableSitting(parrot, player);
+            }
+            if (dummy instanceof Wolf wolf) {
+                tickTamableSitting(wolf, player);
+            }
+            if (dummy instanceof Cat cat) {
+                tickCatLieDown(cat, player);
+            }
+            if (dummy instanceof Bat bat) {
+                tickBatAnimation(bat, player);
+            }
+            if (dummy instanceof Armadillo armadillo) {
+                tickArmadilloShell(armadillo, player);
+            }
+            if (dummy instanceof Camel camel) {
+                tickCamelPose(camel, player);
+            }
+            if (dummy instanceof Fox fox) {
+                tickFoxCrouch(fox, player);
+            }
+            if (dummy instanceof Axolotl axolotl) {
+                tickAxolotl(axolotl, player);
+            }
+            if (dummy instanceof Warden warden) {
+                tickWardenSniff(warden, player);
+            }
+            if (dummy instanceof Sniffer sniffer) {
+                tickSnifferSniff(sniffer, player);
+            }
+            if (dummy instanceof Panda panda) {
+                tickPandaSit(panda, player);
+            }
+            if (dummy instanceof PolarBear bear) {
+                tickPolarBearStand(bear, player);
+            }
+            if (dummy instanceof Shulker shulker) {
+                tickShulkerShell(shulker, player);
+            }
+            if (dummy instanceof AllayMorphDummy allay) {
+                tickAllay(allay, player);
+            }
+        }
+    }
+
+    /**
+     * 同步悦灵形变的手持物品动画与唱片机跳舞状态。
+     * <p>
+     * 假实体不执行 Allay.tick，手持动画的两个插值字段需要按原版同样的步长手工推进；
+     * 跳舞状态改用客户端本地标志，因为原版 setDancing 在客户端直接返回。
+     * 唱片机扫描每 10 刻做一次，结果缓存到下次扫描，避免每帧遍历区块方块实体。
+     *
+     * @param allay  悦灵形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickAllay(AllayMorphDummy allay, Player player) {
+        allay.setItemInHand(InteractionHand.MAIN_HAND, player.getMainHandItem());
+        if (player.tickCount % 10 == 0) {
+            ALLAY_DANCING.put(player.getId(), isJukeboxPlayingNearby(player));
+        }
+        allay.setClientDancing(ALLAY_DANCING.getOrDefault(player.getId(), false));
+
+        AllayHoldingAccessor accessor = (AllayHoldingAccessor) (Object) allay;
+        accessor.transformation$setPrevHoldingTicks(accessor.transformation$getHoldingTicks());
+        float delta = allay.hasItemInHand() ? 1.0F : -1.0F;
+        float next = Mth.clamp(accessor.transformation$getHoldingTicks() + delta, 0.0F, 5.0F);
+        accessor.transformation$setHoldingTicks(next);
+    }
+
+    /**
+     * 判断玩家 10 格内是否有正在播放唱片的唱片机。
+     * <p>
+     * 只遍历玩家周围已加载区块的方块实体，比逐格扫描便宜；
+     * 用 JukeboxSongPlayer.isPlaying 判定正在播放，而不是方块状态里是否插着唱片，
+     * 这样唱片播完但唱片还在机器里时不会继续跳。
+     *
+     * @param player 对应的玩家
+     * @return 范围内有唱片机正在播放返回 true
+     */
+    private static boolean isJukeboxPlayingNearby(Player player) {
+        if (!(player.level() instanceof ClientLevel level)) {
+            return false;
+        }
+        Vec3 center = player.position();
+        int minChunkX = Mth.floor(center.x - ALLAY_JUKEBOX_RANGE) >> 4;
+        int maxChunkX = Mth.floor(center.x + ALLAY_JUKEBOX_RANGE) >> 4;
+        int minChunkZ = Mth.floor(center.z - ALLAY_JUKEBOX_RANGE) >> 4;
+        int maxChunkZ = Mth.floor(center.z + ALLAY_JUKEBOX_RANGE) >> 4;
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
+                if (chunk == null) {
+                    continue;
+                }
+                for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
+                    if (blockEntity instanceof JukeboxBlockEntity jukebox
+                            && jukebox.getSongPlayer().isPlaying()
+                            && jukebox.getBlockPos().closerToCenterThan(center, ALLAY_JUKEBOX_RANGE)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 推进鹦鹉假实体的扇翅状态。
+     * <p>
+     * 鹦鹉与鸡一样用 flap 系列字段驱动翅膀，假实体不会执行 aiStep，
+     * 这里按玩家是否离地手工推进，使 ParrotRenderer 的插值能带动翅膀扇动。
+     *
+     * @param parrot 鹦鹉形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickParrotWings(Parrot parrot, Player player) {
+        parrot.oFlap = parrot.flap;
+        parrot.oFlapSpeed = parrot.flapSpeed;
+        boolean airborne = !player.onGround() && !player.isPassenger();
+        parrot.flapSpeed += (airborne ? 4.0F : -1.0F) * 0.3F;
+        parrot.flapSpeed = Mth.clamp(parrot.flapSpeed, 0.0F, 1.0F);
+        if (airborne && parrot.flapping < 1.0F) {
+            parrot.flapping = 1.0F;
+        }
+        parrot.flapping *= 0.9F;
+        parrot.flap += parrot.flapping * 2.0F;
+    }
+
+    /**
+     * 推进蝙蝠假实体的飞行动画状态。
+     * <p>
+     * BatModel 用 AnimationState 播放飞行与倒挂待机动画，假实体不会执行 tick，
+     * 这里按玩家是否落地切换 resting 并手工启停两套动画。
+     *
+     * @param bat    蝙蝠形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickBatAnimation(Bat bat, Player player) {
+        boolean resting = player.onGround();
+        if (bat.isResting() != resting) {
+            bat.setResting(resting);
+        }
+        if (resting) {
+            bat.flyAnimationState.stop();
+            bat.restAnimationState.startIfStopped(bat.tickCount);
+        } else {
+            bat.restAnimationState.stop();
+            bat.flyAnimationState.startIfStopped(bat.tickCount);
+        }
+    }
+
+    /**
+     * 推进骆驼假实体的卧下与起立姿态动画。
+     * <p>
+     * 玩家潜行时先播 40 刻卧下动画再进入卧姿循环，松开后播 52 刻起立动画，
+     * 与 CamelAnimation 里 CAMEL_SIT / CAMEL_STANDUP 的时长一致；
+     * 假实体不会执行 tick，动画状态需要在这里手工启停，并补上卧下/起立音效。
+     *
+     * @param camel  骆驼形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickCamelPose(Camel camel, Player player) {
+        boolean sitting = player.isShiftKeyDown() && !player.getAbilities().flying;
+        CamelPose pose = CAMEL_POSES.get(player.getId());
+        if (sitting) {
+            if (pose == null || !pose.sitting()) {
+                pose = new CamelPose(camel.tickCount, true);
+                CAMEL_POSES.put(player.getId(), pose);
+                camel.sitAnimationState.start(camel.tickCount);
+                camel.sitPoseAnimationState.stop();
+                camel.sitUpAnimationState.stop();
+                camel.idleAnimationState.stop();
+                camel.dashAnimationState.stop();
+                player.playSound(SoundEvents.CAMEL_SIT, 1.0F, 1.0F);
+            }
+            long elapsed = camel.tickCount - pose.startTick();
+            camel.sitUpAnimationState.stop();
+            camel.idleAnimationState.stop();
+            camel.dashAnimationState.stop();
+            if (elapsed < 40L) {
+                camel.sitAnimationState.startIfStopped(camel.tickCount);
+                camel.sitPoseAnimationState.stop();
+            } else {
+                camel.sitAnimationState.stop();
+                camel.sitPoseAnimationState.startIfStopped(camel.tickCount);
+            }
+            return;
+        }
+        if (pose != null && pose.sitting()) {
+            pose = new CamelPose(camel.tickCount, false);
+            CAMEL_POSES.put(player.getId(), pose);
+            camel.sitAnimationState.stop();
+            camel.sitPoseAnimationState.stop();
+            camel.sitUpAnimationState.start(camel.tickCount);
+            player.playSound(SoundEvents.CAMEL_STAND, 1.0F, 1.0F);
+        }
+        if (pose != null && !pose.sitting()) {
+            if (camel.tickCount - pose.startTick() < 52L) {
+                camel.sitUpAnimationState.startIfStopped(camel.tickCount);
+            } else {
+                camel.sitUpAnimationState.stop();
+                CAMEL_POSES.remove(player.getId());
+            }
+        }
+    }
+
+    /**
+     * 判断玩家当前是否处于可播放潜行动作的状态。
+     * <p>
+     * 蹲下、旁观或创造飞行时不算，避免在空中或旁观视角里摆出坐姿、蜷缩等落地动作。
+     *
+     * @param player 对应的玩家
+     * @return 可以播放潜行动作返回 true
+     */
+    private static boolean isSneakPose(Player player) {
+        return player.isShiftKeyDown() && !player.isSpectator() && !player.getAbilities().flying;
+    }
+
+    /**
+     * 同步驯服动物形变假实体的坐姿。
+     * <p>
+     * 狼、鹦鹉的模型都按 isInSittingPose 切换坐姿，玩家潜行时让假实体坐下并标记为听从指令，
+     * 松开后恢复站立；原版由 AI 驱动坐姿，假实体不进入世界，需要在这里手工切换。
+     *
+     * @param animal 驯服动物形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickTamableSitting(TamableAnimal animal, Player player) {
+        boolean sitting = isSneakPose(player);
+        if (animal.isInSittingPose() != sitting) {
+            animal.setInSittingPose(sitting);
+            animal.setOrderedToSit(sitting);
+        }
+    }
+
+    /**
+     * 同步狐狸形变假实体的蹲伏状态。
+     * <p>
+     * 玩家潜行时把假实体设为蹲伏，FoxModel 会收起前腿、压低身体并停止头部跟踪；
+     * 松开后恢复普通站姿。
+     *
+     * @param fox    狐狸形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickFoxCrouch(Fox fox, Player player) {
+        boolean crouching = isSneakPose(player);
+        if (fox.isCrouching() != crouching) {
+            fox.setIsCrouching(crouching);
+        }
+    }
+
+    /**
+     * 同步美西螈形变假实体的装死状态。
+     *
+     * @param axolotl 美西螈形变假实体
+     * @param player  对应的玩家
+     */
+    private static void tickAxolotl(Axolotl axolotl, Player player) {
+        boolean playingDead = isSneakPose(player);
+        if (axolotl.isPlayingDead() != playingDead) {
+            axolotl.setPlayingDead(playingDead);
+        }
+    }
+
+    /**
+     * 推进监守者形变假实体的嗅探动画。
+     * <p>
+     * 玩家潜行时循环播放原版 WARDEN_SNIFF 动画（单次 4.16 秒，播完从头再来），
+     * 松开潜行立即停止；假实体不执行 Warden 的 AI 与同步数据更新，需要手工启停动画状态。
+     *
+     * @param warden 监守者形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickWardenSniff(Warden warden, Player player) {
+        if (!isSneakPose(player)) {
+            warden.sniffAnimationState.stop();
+            return;
+        }
+        AnimationState sniff = warden.sniffAnimationState;
+        if (!sniff.isStarted() || sniff.getAccumulatedTime() >= WARDEN_SNIFF_MILLIS) {
+            sniff.start(warden.tickCount);
+        }
+    }
+
+    /**
+     * 推进嗅探兽形变假实体的嗅探动画。
+     * <p>
+     * 玩家潜行时循环播放原版 SNIFFER_LONGSNIFF 动画（单次 1 秒，播完从头再来），
+     * 松开潜行立即停止；假实体不执行 Sniffer 的 AI 与同步数据更新，需要手工启停动画状态。
+     *
+     * @param sniffer 嗅探兽形变假实体
+     * @param player  对应的玩家
+     */
+    private static void tickSnifferSniff(Sniffer sniffer, Player player) {
+        if (!isSneakPose(player)) {
+            sniffer.sniffingAnimationState.stop();
+            return;
+        }
+        AnimationState sniff = sniffer.sniffingAnimationState;
+        if (!sniff.isStarted() || sniff.getAccumulatedTime() >= SNIFFER_SNIFF_MILLIS) {
+            sniff.start(sniffer.tickCount);
+        }
+    }
+
+    /**
+     * 同步猫形变假实体的趴下状态并推进趴下过渡。
+     * <p>
+     * 玩家潜行时把假实体设为趴下，CatModel 按 lieDownAmount 系列字段把身体压低、尾巴卷起；
+     * 这些过渡值原本在 Cat.tick 里按 isLying 递增/递减，假实体不执行 tick，
+     * 这里按原版同样的步长手动推进，配合渲染时的 partialTick 插值平滑趴下与起身。
+     *
+     * @param cat    猫形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickCatLieDown(Cat cat, Player player) {
+        boolean lying = isSneakPose(player);
+        if (cat.isLying() != lying) {
+            cat.setLying(lying);
+        }
+        cat.lieDownAmountO = cat.lieDownAmount;
+        cat.lieDownAmountOTail = cat.lieDownAmountTail;
+        if (cat.isLying()) {
+            cat.lieDownAmount = Math.min(1.0F, cat.lieDownAmount + 0.15F);
+            cat.lieDownAmountTail = Math.min(1.0F, cat.lieDownAmountTail + 0.08F);
+        } else {
+            cat.lieDownAmount = Math.max(0.0F, cat.lieDownAmount - 0.22F);
+            cat.lieDownAmountTail = Math.max(0.0F, cat.lieDownAmountTail - 0.13F);
+        }
+    }
+
+    /**
+     * 同步熊猫形变假实体的坐下状态并推进坐下过渡。
+     * <p>
+     * 玩家潜行时让假实体坐下，PandaModel 按 sitAmount 字段抬起身体与头部；
+     * 该过渡值原本在 Panda.tick 里按 isSitting 递增/递减，假实体不执行 tick，
+     * 这里按原版同样的步长手动推进，配合渲染插值平滑切换坐姿。
+     *
+     * @param panda  熊猫形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickPandaSit(Panda panda, Player player) {
+        boolean sitting = isSneakPose(player);
+        if (panda.isSitting() != sitting) {
+            panda.sit(sitting);
+        }
+        panda.sitAmountO = panda.sitAmount;
+        if (panda.isSitting()) {
+            panda.sitAmount = Math.min(1.0F, panda.sitAmount + 0.15F);
+        } else {
+            panda.sitAmount = Math.max(0.0F, panda.sitAmount - 0.19F);
+        }
+    }
+
+    /**
+     * 同步北极熊形变假实体的站立状态并推进站立过渡。
+     * <p>
+     * 玩家潜行时让假实体站立，PolarBearModel 按站立动画比例抬起前腿；
+     * 该过渡值原本在 PolarBear.tick 的客户端分支里递增/递减，假实体不执行 tick，
+     * 这里按原版同样的步长手动推进，配合渲染插值平滑起立与放下。
+     *
+     * @param bear   北极熊形变假实体
+     * @param player 对应的玩家
+     */
+    private static void tickPolarBearStand(PolarBear bear, Player player) {
+        boolean standing = isSneakPose(player);
+        if (bear.isStanding() != standing) {
+            bear.setStanding(standing);
+        }
+        bear.clientSideStandAnimationO = bear.clientSideStandAnimation;
+        if (bear.isStanding()) {
+            bear.clientSideStandAnimation = Mth.clamp(bear.clientSideStandAnimation + 1.0F, 0.0F, 6.0F);
+        } else {
+            bear.clientSideStandAnimation = Mth.clamp(bear.clientSideStandAnimation - 1.0F, 0.0F, 6.0F);
+        }
+    }
+
+    /**
+     * 同步潜影贝形变假实体的合壳状态并推进开合过渡。
+     * <p>
+     * 玩家潜行时把假实体的 peek 目标设为 100（壳完全合上），松开后设回 0（壳打开）；
+     * 开合插值字段原本在 Shulker.tick 的 updatePeekAmount 里按 0.05 每刻逼近目标，
+     * 假实体不执行 tick，这里按原版同样的步长手动推进，配合渲染插值平滑开合。
+     *
+     * @param shulker 潜影贝形变假实体
+     * @param player  对应的玩家
+     */
+    private static void tickShulkerShell(Shulker shulker, Player player) {
+        boolean closed = isSneakPose(player);
+        shulker.getEntityData().set(Shulker.DATA_PEEK_ID, (byte) (closed ? 100 : 0));
+        shulker.currentPeekAmountO = shulker.currentPeekAmount;
+        float target = closed ? 1.0F : 0.0F;
+        if (shulker.currentPeekAmount != target) {
+            if (shulker.currentPeekAmount > target) {
+                shulker.currentPeekAmount = Mth.clamp(shulker.currentPeekAmount - 0.05F, target, 1.0F);
+            } else {
+                shulker.currentPeekAmount = Mth.clamp(shulker.currentPeekAmount + 0.05F, 0.0F, target);
+            }
+        }
+    }
+
+    /**
+     * 同步犰狳假实体的蜷缩状态。
+     * <p>
+     * 玩家潜行时把假实体切换到 SCARED 状态并播放蜷缩动画与音效，
+     * 模型随之显示蜷缩的壳；松开潜行后切回 IDLE 并播放展开动画。
+     * 假实体不会执行 tick，动画状态需要在这里手工启停。
+     *
+     * @param armadillo 犰狳形变假实体
+     * @param player    对应的玩家
+     */
+    private static void tickArmadilloShell(Armadillo armadillo, Player player) {
+        boolean curled = player.isShiftKeyDown();
+        Armadillo.ArmadilloState state = armadillo.getState();
+        if (curled) {
+            if (state != Armadillo.ArmadilloState.SCARED) {
+                armadillo.switchToState(Armadillo.ArmadilloState.SCARED);
+                armadillo.rollOutAnimationState.stop();
+                armadillo.rollUpAnimationState.start(armadillo.tickCount);
+                armadillo.peekAnimationState.stop();
+                player.playSound(SoundEvents.ARMADILLO_ROLL, 1.0F, 1.0F);
+            }
+        } else if (state != Armadillo.ArmadilloState.IDLE) {
+            armadillo.switchToState(Armadillo.ArmadilloState.IDLE);
+            armadillo.rollUpAnimationState.stop();
+            armadillo.peekAnimationState.stop();
+            armadillo.rollOutAnimationState.start(armadillo.tickCount);
+            player.playSound(SoundEvents.ARMADILLO_UNROLL_FINISH, 1.0F, 1.0F);
         }
     }
 
@@ -147,5 +613,7 @@ public final class PlayerMorphDummies {
      */
     public static void clear() {
         ENTRIES.clear();
+        CAMEL_POSES.clear();
+        ALLAY_DANCING.clear();
     }
 }

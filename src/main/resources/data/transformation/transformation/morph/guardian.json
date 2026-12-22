@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:guardian",
   "category": "monster",
-  "xp_levels": 1
+  "xp_levels": 1,
+  "water_breathing_link": true
 }

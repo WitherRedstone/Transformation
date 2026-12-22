@@ -106,7 +106,7 @@ public final class EntityDummyPool {
     @Nullable
     public static LivingEntity create(EntityType<?> type, @Nullable CompoundTag variant, Level level) {
         try {
-            Entity entity = type.create(level);
+            Entity entity = type == EntityType.ALLAY ? new AllayMorphDummy(level) : type.create(level);
             if (entity instanceof LivingEntity living) {
                 if (variant != null && !variant.isEmpty()) {
                     try {

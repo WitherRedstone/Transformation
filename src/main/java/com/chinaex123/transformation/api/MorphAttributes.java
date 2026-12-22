@@ -56,6 +56,7 @@ public final class MorphAttributes {
         Map<String, Binding> map = new HashMap<>();
         put(map, "max_health", Attributes.MAX_HEALTH, 20.0);
         put(map, "movement_speed", Attributes.MOVEMENT_SPEED, 0.1);
+        put(map, "swim_speed", NeoForgeMod.SWIM_SPEED, 1.0);
         put(map, "attack_damage", Attributes.ATTACK_DAMAGE, 1.0);
         put(map, "attack_speed", Attributes.ATTACK_SPEED, 4.0);
         put(map, "attack_knockback", Attributes.ATTACK_KNOCKBACK, 0.0);
@@ -112,7 +113,7 @@ public final class MorphAttributes {
         }
         targets.putAll(overrides);
         apply(entity, targets);
-        if (morphType != null && MorphTraits.canFly(morphType)) {
+        if (MorphTraits.canFly(morphType)) {
             AttributeInstance flight = entity.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
             if (flight != null) {
                 flight.addTransientModifier(new AttributeModifier(FLIGHT_MODIFIER_ID, 1.0D, AttributeModifier.Operation.ADD_VALUE));

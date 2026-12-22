@@ -3,10 +3,12 @@ package com.chinaex123.transformation.client;
 import com.chinaex123.transformation.api.MorphApi;
 import com.chinaex123.transformation.api.MorphDefinition;
 import com.chinaex123.transformation.api.MorphSounds;
+import com.chinaex123.transformation.api.MorphTraits;
 import com.chinaex123.transformation.client.gui.MorphScreen;
 import com.chinaex123.transformation.client.render.MorphFirstPersonArm;
 import com.chinaex123.transformation.client.render.PlayerMorphDummies;
 import com.chinaex123.transformation.client.render.SoulGhostManager;
+import com.chinaex123.transformation.mixin.accessor.EntityWaterAccessor;
 import com.chinaex123.transformation.network.C2SAbilityPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -15,8 +17,12 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.animal.allay.Allay;
+import net.minecraft.world.entity.animal.camel.Camel;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.common.NeoForge;
@@ -262,7 +268,19 @@ public final class ClientMorphEvents {
         dummy.setSprinting(player.isSprinting());
         dummy.setShiftKeyDown(player.isShiftKeyDown());
         dummy.setSwimming(player.isSwimming());
-        dummy.setPose(player.getPose());
+        dummy.tickCount = player.tickCount;
+        dummy.walkAnimation.speedOld = player.walkAnimation.speedOld;
+        dummy.walkAnimation.speed = player.walkAnimation.speed;
+        dummy.walkAnimation.position = player.walkAnimation.position;
+        ((EntityWaterAccessor) dummy).transformation$setWasTouchingWater(player.isInWater());
+        if (dummy instanceof Allay) {
+            dummy.setItemInHand(InteractionHand.MAIN_HAND, player.getMainHandItem());
+        }
+        Pose pose = player.getPose();
+        if (dummy instanceof Camel && MorphTraits.isCamelSitting(player)) {
+            pose = Pose.SITTING;
+        }
+        dummy.setPose(pose);
         dummy.swinging = player.swinging;
         dummy.swingTime = player.swingTime;
         dummy.attackAnim = player.attackAnim;

@@ -8,6 +8,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -24,6 +25,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.*;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
@@ -254,6 +256,8 @@ public final class MorphAbilities {
                         params.getDouble("knockback", 0.5D), params.getBoolean("bypass_armor", false))));
         registerHandler("apply_effects", params -> new SimpleAbility(200,
                 player -> applyEffects(player, params)));
+        registerHandler("give_item", params -> new SimpleAbility(200,
+                player -> giveItem(player, params)));
 
         // 没有在 JSON 里写 ability 的生物按类型回退到这些默认技能
         TYPE_ABILITIES.put(EntityType.CREEPER, new SimpleAbility(200, MorphAbilities::creeperExplode));
@@ -822,6 +826,38 @@ public final class MorphAbilities {
         return bypassArmor
                 ? player.damageSources().indirectMagic(player, player)
                 : player.damageSources().mobAttack(player);
+    }
+
+    /**
+     * 给予物品技能，把 JSON 里 params.item 指定的物品放进玩家背包。
+     * <p>
+     * item 填物品资源 id（如 minecraft:armadillo_scute），count 默认 1；
+     * 物品 id 不存在时记一次警告并返回 false（不进入冷却），背包满时掉落在玩家脚下。
+     *
+     * @param player 释放技能的玩家
+     * @param params 技能参数
+     * @return 成功给予物品返回 true
+     */
+    private static boolean giveItem(ServerPlayer player, AbilityParams params) {
+        String itemId = params.getString("item", "");
+        if (itemId == null || itemId.isBlank()) {
+            return false;
+        }
+        ResourceLocation id = ResourceLocation.tryParse(itemId);
+        Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+        if (item == null) {
+            if (WARNED_UNKNOWN_IDS.add("item:" + itemId)) {
+                Transformation.LOGGER.warn("Unknown item '{}' in give_item ability, ignored", itemId);
+            }
+            return false;
+        }
+        int count = Math.clamp(params.getInt("count", 1), 1, 6400);
+        ItemStack stack = new ItemStack(item, count);
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+        playAt(player.serverLevel(), player, SoundEvents.ITEM_PICKUP, 1.0F, 1.0F);
+        return true;
     }
 
     /**

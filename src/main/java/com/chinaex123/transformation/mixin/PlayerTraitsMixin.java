@@ -4,6 +4,7 @@ import com.chinaex123.transformation.api.MorphSounds;
 import com.chinaex123.transformation.api.MorphTraits;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -33,6 +34,10 @@ public abstract class PlayerTraitsMixin {
     @Inject(method = "getHurtSound", at = @At("HEAD"), cancellable = true)
     private void transformation$morphHurtSound(DamageSource source, CallbackInfoReturnable<SoundEvent> cir) {
         if ((Object) this instanceof Player player) {
+            if (MorphTraits.isArmadilloCurled(player)) {
+                cir.setReturnValue(SoundEvents.ARMADILLO_HURT_REDUCED);
+                return;
+            }
             EntityType<?> type = MorphTraits.currentType(player);
             if (type == null) {
                 return;

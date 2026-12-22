@@ -62,9 +62,9 @@ public final class GuiTextures {
     public static final ResourceLocation SCROLL_THUMB = rl("scroll_thumb.png");
 
     /** 主面板宽度，单位像素。 */
-    public static final int PANEL_W = 320;
+    public static final int PANEL_W = 324;
     /** 主面板高度，单位像素。 */
-    public static final int PANEL_H = 200;
+    public static final int PANEL_H = 204;
 
     /** 顶部分类标签宽度，单位像素。 */
     public static final int TAB_W = 72;

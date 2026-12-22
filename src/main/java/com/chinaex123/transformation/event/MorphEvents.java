@@ -1,11 +1,7 @@
 package com.chinaex123.transformation.event;
 
 import com.chinaex123.transformation.Transformation;
-import com.chinaex123.transformation.api.MorphApi;
-import com.chinaex123.transformation.api.MorphEnvironment;
-import com.chinaex123.transformation.api.MorphRegistry;
-import com.chinaex123.transformation.api.MorphSounds;
-import com.chinaex123.transformation.api.MorphTraits;
+import com.chinaex123.transformation.api.*;
 import com.chinaex123.transformation.config.MorphConfig;
 import com.chinaex123.transformation.network.S2CSoulAbsorbPayload;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDrownEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -46,6 +44,7 @@ public final class MorphEvents {
     public static void register() {
         NeoForge.EVENT_BUS.addListener(MorphEvents::onLivingDeath);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onLivingBreathe);
+        NeoForge.EVENT_BUS.addListener(MorphEvents::onLivingDrown);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onPlayerRespawn);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onPlayerTick);
@@ -67,16 +66,22 @@ public final class MorphEvents {
     }
 
     /**
-     * 形变玩家对生物造成伤害时进入敌意状态。
+     * 处理受击与攻击相关特性。
      * <p>
-     * 覆盖近战、弓箭、三叉戟等任意来源，持续 15 秒；
+     * 玩家形变为犰狳并潜行蜷缩时，按原版犰狳公式把受到的伤害换算为 (伤害 - 1) / 2，
+     * 结果不低于 0；形变玩家对生物造成伤害时进入 15 秒敌意状态，
      * 期间原本无视玩家的同类生物会恢复正常索敌与反击。
      *
      * @param event 生物即将受到伤害事件
      */
     private static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
-        if (event.getEntity().level() instanceof ServerLevel
-                && event.getSource().getEntity() instanceof Player player
+        if (!(event.getEntity().level() instanceof ServerLevel)) {
+            return;
+        }
+        if (event.getEntity() instanceof Player victim && MorphTraits.isArmadilloCurled(victim)) {
+            event.setAmount(Math.max(0.0F, (event.getAmount() - 1.0F) / 2.0F));
+        }
+        if (event.getSource().getEntity() instanceof Player player
                 && player != event.getEntity()
                 && MorphTraits.currentType(player) != null) {
             MorphApi.markHostility(player);
@@ -104,21 +109,84 @@ public final class MorphEvents {
     }
 
     /**
-     * 形变为水下呼吸生物时补充氧气。
+     * 按形变生物处理呼吸与氧气变化。
      * <p>
-     * NeoForge 把溺水判定移到呼吸事件里，这里在原本无法呼吸时插入判定：
-     * 当前形变生物可以在水下呼吸，就把结果改为可以呼吸并回满氧气。
+     * {@code undrownable} 标签的生物在水陆都不消耗氧气；
+     * {@code drowns_on_land} 标签的生物复刻原版美西螈的干涸机制：身体在水中、雨中或气泡柱里时回满氧气且不会溺水，
+     * 离开这些环境后在陆地上每刻消耗 1 点氧气（沿用玩家默认的 300 点上限，界面约 15 秒逐个消泡），
+     * 氧气条在陆地直接可见；创造与旁观不受窒息规则影响。
+     * 岸上窒息形变在定义里开启 water_breathing_link 且带有水下呼吸药水效果时，陆地也不消耗氧气。
+     * 其他可在水下呼吸的形变（水生生物标签）在水中无法呼吸时改为可以呼吸并回满氧气。
      *
      * @param event 生物呼吸事件
      */
     private static void onLivingBreathe(LivingBreatheEvent event) {
-        if (event.canBreathe() || !(event.getEntity() instanceof Player player)) {
+        if (!(event.getEntity() instanceof Player player)) {
             return;
         }
         EntityType<?> type = MorphTraits.currentType(player);
-        if (type != null && MorphTraits.canBreatheUnderwater(type)) {
+        if (type == null) {
+            return;
+        }
+        if (MorphTraits.neverDrowns(type)) {
+            event.setCanBreathe(true);
+            event.setRefillAirAmount(player.getMaxAirSupply());
+            event.setConsumeAirAmount(0);
+            return;
+        }
+        if (MorphTraits.drownsOnLand(type)) {
+            if (player.isCreative() || player.isSpectator()) {
+                return;
+            }
+            if (MorphTraits.waterBreathingLink(player) && player.hasEffect(MobEffects.WATER_BREATHING)) {
+                event.setCanBreathe(true);
+                event.setRefillAirAmount(player.getMaxAirSupply());
+                event.setConsumeAirAmount(0);
+                return;
+            }
+            if (player.isInWaterRainOrBubble()) {
+                event.setCanBreathe(true);
+                event.setRefillAirAmount(player.getMaxAirSupply());
+                event.setConsumeAirAmount(0);
+            } else {
+                event.setCanBreathe(false);
+                event.setRefillAirAmount(0);
+                event.setConsumeAirAmount(1);
+            }
+            return;
+        }
+        if (event.canBreathe()) {
+            return;
+        }
+        if (MorphTraits.canBreatheUnderwater(type)) {
             event.setCanBreathe(true);
             event.setRefillAirAmount(event.getEntity().getMaxAirSupply());
+        }
+    }
+
+    /**
+     * 岸上窒息形变氧气耗尽时按原版美西螈干涸处理。
+     * <p>
+     * 氧气降到 -20 时清零并造成 2 点干涸伤害、不喷水泡，
+     * 与 Axolotl#handleAirSupply 的陆地干涸一致；其他情况交回原版溺水逻辑。
+     *
+     * @param event 生物溺水事件
+     */
+    private static void onLivingDrown(LivingDrownEvent event) {
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        EntityType<?> type = MorphTraits.currentType(player);
+        if (type == null || MorphTraits.neverDrowns(type) || !MorphTraits.drownsOnLand(type)) {
+            return;
+        }
+        event.setCanceled(true);
+        if (player.level().isClientSide) {
+            return;
+        }
+        if (player.getAirSupply() <= -20) {
+            player.setAirSupply(0);
+            player.hurt(player.damageSources().dryOut(), 2.0F);
         }
     }
 

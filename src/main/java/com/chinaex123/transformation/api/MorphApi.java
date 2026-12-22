@@ -406,6 +406,7 @@ public final class MorphApi {
         data.setAmbientSoundChance(0);
         sync(player);
         MorphAttributes.applyForMorph(player, definition.entityType(), definition.attributes());
+        syncAirSupply(player);
         player.refreshDimensions();
         player.displayClientMessage(Component.translatable("transformation.message.transformed",
                 definition.displayName(Objects.requireNonNull(definition.entityType()))).withStyle(ChatFormatting.GOLD), true);
@@ -429,6 +430,7 @@ public final class MorphApi {
         data.setAmbientSoundChance(0);
         sync(player);
         MorphAttributes.remove(player);
+        syncAirSupply(player);
         player.refreshDimensions();
         player.displayClientMessage(Component.translatable("transformation.message.reset").withStyle(ChatFormatting.GRAY), true);
         return true;
@@ -452,15 +454,30 @@ public final class MorphApi {
                 data.setCurrentMorph(null);
                 sync(player);
                 MorphAttributes.remove(player);
+                syncAirSupply(player);
                 player.refreshDimensions();
                 return;
             }
             MorphAttributes.applyForMorph(player, definition.entityType(), definition.attributes());
+            syncAirSupply(player);
             player.refreshDimensions();
         } else {
             MorphAttributes.remove(player);
+            syncAirSupply(player);
             player.refreshDimensions();
         }
+    }
+
+    /**
+     * 形变切换后把氧气值回满。
+     * <p>
+     * 形变沿用玩家默认的 300 点氧气上限（陆地每刻耗 1 点，约 15 秒干涸），
+     * 切换、取消、刷新形态时统一回满，避免残留上一个形态的干涸氧气值让界面显示异常。
+     *
+     * @param player 服务端玩家
+     */
+    private static void syncAirSupply(ServerPlayer player) {
+        player.setAirSupply(player.getMaxAirSupply());
     }
 
     /**

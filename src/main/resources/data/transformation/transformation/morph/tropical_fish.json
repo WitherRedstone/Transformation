@@ -1,5 +1,6 @@
 {
   "entity": "minecraft:tropical_fish",
   "category": "animal",
-  "xp_points": 100
+  "xp_points": 100,
+  "water_breathing_link": true
 }

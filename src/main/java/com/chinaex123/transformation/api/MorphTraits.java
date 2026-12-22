@@ -1,10 +1,8 @@
 package com.chinaex123.transformation.api;
 
-import com.chinaex123.transformation.Transformation;
-import net.minecraft.core.registries.Registries;
+import com.chinaex123.transformation.init.MODEntityTags;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.EntityTypeTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -25,32 +23,13 @@ import java.util.function.BiPredicate;
  */
 public final class MorphTraits {
 
-    /** 白天阳光会燃烧的生物标签，其他模组可用数据包向该标签追加自己的亡灵类生物。 */
-    public static final TagKey<EntityType<?>> BURNS_IN_DAYLIGHT = tag("burns_in_daylight");
-
-    /** 接触水会受伤的生物标签，其他模组可用数据包向该标签追加自己的怕水生物。 */
-    public static final TagKey<EntityType<?>> WATER_SENSITIVE = tag("water_sensitive");
-
-    /** 在高温群系会持续受伤的生物标签，其他模组可用数据包向该标签追加自己的冰雪类生物。 */
-    public static final TagKey<EntityType<?>> MELTS_IN_HOT_BIOME = tag("melts_in_hot_biome");
-
-    /** 形变后可获得飞行能力的生物标签，其他模组可用数据包向该标签追加自己的飞行生物。 */
-    public static final TagKey<EntityType<?>> CAN_FLY = tag("can_fly");
-
     /** 其他模组通过 API 追加的同类免战规则，参数为索敌生物与被索敌玩家。 */
     private static final List<BiPredicate<Mob, Player>> TRUCE_RULES = new CopyOnWriteArrayList<>();
 
-    private MorphTraits() {
-    }
+    /** 美西螈形变在陆地上的移动输入缩放系数：玩家原移速属性 0.1 乘该系数得到等效 0.05 的陆地慢爬速度。 */
+    public static final double AXOLOTL_LAND_SPEED_FACTOR = 0.5D;
 
-    /**
-     * 创建本模组命名空间下的实体类型标签键。
-     *
-     * @param path 标签路径
-     * @return 对应的实体类型标签键
-     */
-    private static TagKey<EntityType<?>> tag(String path) {
-        return TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(Transformation.MODID, path));
+    private MorphTraits() {
     }
 
     /**
@@ -75,7 +54,7 @@ public final class MorphTraits {
      * @return 可飞行返回 true
      */
     public static boolean canFly(@Nullable EntityType<?> type) {
-        return type != null && type.is(CAN_FLY);
+        return MODEntityTags.has(type, MODEntityTags.CAN_FLY);
     }
 
     /**
@@ -85,7 +64,7 @@ public final class MorphTraits {
      * @return 会燃烧返回 true
      */
     public static boolean burnsInDaylight(EntityType<?> type) {
-        return type.is(BURNS_IN_DAYLIGHT);
+        return MODEntityTags.has(type, MODEntityTags.BURNS_IN_DAYLIGHT);
     }
 
     /**
@@ -95,17 +74,19 @@ public final class MorphTraits {
      * @return 会受高温伤害返回 true
      */
     public static boolean meltsInHotBiome(EntityType<?> type) {
-        return type.is(MELTS_IN_HOT_BIOME);
+        return MODEntityTags.has(type, MODEntityTags.MELTS_IN_HOT_BIOME);
     }
 
     /**
      * 判断该生物类型形变后是否获得虚拟夜视。
+     * <p>
+     * 由 {@code transformation:night_vision} 标签驱动，数据包可直接追加生物。
      *
      * @param type 生物实体类型，可为 null
      * @return 获得夜视返回 true
      */
     public static boolean hasNightVision(@Nullable EntityType<?> type) {
-        return type == EntityType.BAT;
+        return MODEntityTags.has(type, MODEntityTags.NIGHT_VISION);
     }
 
     /**
@@ -115,14 +96,85 @@ public final class MorphTraits {
      * @return 获得缓降返回 true
      */
     public static boolean hasSlowFalling(@Nullable EntityType<?> type) {
-        return type == EntityType.CHICKEN;
+        return MODEntityTags.has(type, MODEntityTags.SLOW_FALLING);
+    }
+
+    /**
+     * 判断该生物类型是否需要在详情里显示“拥有被动能力”。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 命中 has_passive 标签返回 true
+     */
+    public static boolean hasPassiveHint(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.HAS_PASSIVE);
+    }
+
+    /**
+     * 判断该生物类型是否需要在详情里显示“拥有技能”。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 命中 has_ability 标签返回 true
+     */
+    public static boolean hasAbilityHint(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.HAS_ABILITY);
+    }
+
+    /**
+     * 判断该生物类型是否需要在详情里显示“拥有额外动作”。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 命中 has_extra_action 标签返回 true
+     */
+    public static boolean hasExtraActionHint(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.HAS_EXTRA_ACTION);
+    }
+
+    /**
+     * 判断玩家当前是否形变为美西螈。
+     * <p>
+     * 美西螈形变有独立的水陆移速、氧气与干涸规则，服务端逻辑与客户端渲染共用此判定。
+     *
+     * @param player 玩家实例，可为 null
+     * @return 形变为美西螈返回 true
+     */
+    public static boolean isAxolotl(@Nullable Player player) {
+        return player != null && currentType(player) == EntityType.AXOLOTL;
+    }
+
+    /**
+     * 判断玩家当前是否处于犰狳蜷缩状态。
+     * <p>
+     * 条件为当前形变是犰狳、玩家正按住潜行且不是旁观者；
+     * 蜷缩时服务端按犰狳原版公式减伤，客户端渲染蜷缩模型，同时禁止自主移动。
+     *
+     * @param player 玩家实例，可为 null
+     * @return 处于犰狳蜷缩状态返回 true
+     */
+    public static boolean isArmadilloCurled(@Nullable Player player) {
+        return player != null && player.isShiftKeyDown() && !player.isSpectator()
+                && currentType(player) == EntityType.ARMADILLO;
+    }
+
+    /**
+     * 判断玩家当前是否处于骆驼卧下状态。
+     * <p>
+     * 条件为当前形变是骆驼、玩家正按住潜行、不在飞行且不是旁观者；
+     * 卧下期间按原版骆驼行为不能移动，碰撞箱与眼高换成骆驼坐姿尺寸。
+     *
+     * @param player 玩家实例，可为 null
+     * @return 处于骆驼卧下状态返回 true
+     */
+    public static boolean isCamelSitting(@Nullable Player player) {
+        return player != null && player.isShiftKeyDown() && !player.isSpectator() && !player.getAbilities().flying
+                && currentType(player) == EntityType.CAMEL;
     }
 
     /**
      * 汇总该生物类型形变后实际拥有的被动能力本地化键。
      * <p>
      * 根据真实生效的特性标签与类型自动推导，供界面按住 Shift 时展示被动说明，
-     * 顺序固定为夜视、缓降、飞行、火焰免疫、水下呼吸、怕水、日光燃烧、高温融化。
+     * 顺序固定为夜视、缓降、飞行、火焰免疫、水下呼吸、怕水、日光燃烧、高温融化；
+     * 只打了 has_passive 标签但没有具体条目时用通用说明兜底。
      *
      * @param type 生物实体类型，可为 null
      * @return 被动说明的本地化键列表
@@ -144,7 +196,9 @@ public final class MorphTraits {
         if (fireImmune(type)) {
             keys.add("transformation.passive.fire_immune");
         }
-        if (canBreatheUnderwater(type)) {
+        if (neverDrowns(type)) {
+            keys.add("transformation.passive.never_drowns");
+        } else if (canBreatheUnderwater(type) && type != EntityType.AXOLOTL) {
             keys.add("transformation.passive.water_breathing");
         }
         if (isSensitiveToWater(type)) {
@@ -155,6 +209,9 @@ public final class MorphTraits {
         }
         if (meltsInHotBiome(type)) {
             keys.add("transformation.passive.melts_in_hot_biome");
+        }
+        if (keys.isEmpty() && hasPassiveHint(type)) {
+            keys.add("transformation.passive.generic");
         }
         return keys;
     }
@@ -222,6 +279,50 @@ public final class MorphTraits {
     }
 
     /**
+     * 判断该生物类型形变后是否岸上窒息、水中不窒息。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 命中 drowns_on_land 标签返回 true
+     */
+    public static boolean drownsOnLand(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.DROWNS_ON_LAND);
+    }
+
+    /**
+     * 判断该生物类型形变后是否水陆都不窒息。
+     * <p>
+     * 该标签优先级高于 drowns_on_land，命中后完全跳过氧气机制。
+     *
+     * @param type 生物实体类型，可为 null
+     * @return 命中 undrownable 标签返回 true
+     */
+    public static boolean neverDrowns(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.UNDROWNABLE);
+    }
+
+    /**
+     * 判断玩家当前形变是否开启了水下呼吸联动。
+     * <p>
+     * 开启后，岸上窒息形变在带有水下呼吸药水效果时陆地也不消耗氧气；
+     * 由形变定义 JSON 的 water_breathing_link 字段控制，默认关闭。
+     *
+     * @param player 玩家实例，可为 null
+     * @return 当前形变开启了该联动返回 true
+     */
+    public static boolean waterBreathingLink(@Nullable Player player) {
+        if (player == null) {
+            return false;
+        }
+        try {
+            return MorphApi.currentDefinition(player)
+                    .map(MorphDefinition::waterBreathingLink)
+                    .orElse(false);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
      * 判断该生物类型是否怕水。
      * <p>
      * 烈焰人、末影人、炽足兽、雪傀儡接触水会受到伤害。
@@ -230,7 +331,7 @@ public final class MorphTraits {
      * @return 怕水返回 true
      */
     public static boolean isSensitiveToWater(EntityType<?> type) {
-        return type.is(WATER_SENSITIVE);
+        return MODEntityTags.has(type, MODEntityTags.WATER_SENSITIVE);
     }
 
     /**

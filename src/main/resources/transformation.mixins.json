@@ -10,13 +10,16 @@
     "PlayerTraitsMixin",
     "TargetGoalTruceMixin",
     "accessor.EntitySoundInvoker",
+    "accessor.EntityWaterAccessor",
     "accessor.LivingEntitySoundInvoker",
     "accessor.MobSoundInvoker"
   ],
   "client": [
+    "GuiMixin",
     "InventoryScreenMixin",
     "LivingEntityRendererMixin",
     "RenderTypeMixin",
+    "accessor.AllayHoldingAccessor",
     "accessor.LivingEntityRendererInvoker"
   ],
   "injectors": {

@@ -10,9 +10,11 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -38,9 +40,43 @@ public abstract class LivingEntityTraitsMixin {
         if ((Object) this instanceof Player player) {
             EntityType<?> type = MorphTraits.currentType(player);
             if (type != null) {
-                cir.setReturnValue(MorphTraits.dimensions(type));
+                EntityDimensions dimensions = MorphTraits.dimensions(type);
+                if (MorphTraits.isCamelSitting(player)) {
+                    // 骆驼卧下时高度降低 1.43 格，眼高同步降低，镜头跟着压低
+                    float sittingHeight = Math.max(0.5F, dimensions.height() - 1.43F);
+                    float sittingEye = Math.max(0.2F, dimensions.eyeHeight() - 1.43F);
+                    dimensions = EntityDimensions.scalable(dimensions.width(), sittingHeight).withEyeHeight(sittingEye);
+                }
+                cir.setReturnValue(dimensions);
             }
         }
+    }
+
+    /**
+     * 形变移动限制与美西螈陆地慢爬。
+     * <p>
+     * 犰狳蜷缩或骆驼卧下时把水平输入清零，只保留竖直分量，
+     * 这样行走、游泳、飞行都无法主动位移，重力与落地仍正常；
+     * 美西螈在陆地上把水平输入乘 AXOLOTL_LAND_SPEED_FACTOR 回落到原版的慢爬速度，
+     * 水中不缩放，靠数据包里的 swim_speed 属性放大水中加速度快速游动。
+     *
+     * @param travelVector 原始移动输入向量
+     * @return 按形变规则缩放或清零水平分量后的向量
+     */
+    @ModifyVariable(method = "travel", at = @At("HEAD"), argsOnly = true)
+    private Vec3 transformation$lockCurledTravel(Vec3 travelVector) {
+        if (!((Object) this instanceof Player player)) {
+            return travelVector;
+        }
+        if (MorphTraits.isArmadilloCurled(player) || MorphTraits.isCamelSitting(player)) {
+            return new Vec3(0.0D, travelVector.y, 0.0D);
+        }
+        if (MorphTraits.isAxolotl(player) && !player.isInWaterOrBubble()
+                && !player.getAbilities().flying && !player.isFallFlying()) {
+            double factor = MorphTraits.AXOLOTL_LAND_SPEED_FACTOR;
+            return new Vec3(travelVector.x * factor, travelVector.y, travelVector.z * factor);
+        }
+        return travelVector;
     }
 
     /**

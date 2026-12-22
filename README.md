@@ -11,11 +11,13 @@
   - 左侧分类：**生物** / **怪物**（形变页在怪物下方多一个 **收藏**）。
   - 卡片：生物模型、名字、血量；模型朝向跟随鼠标视角（转角按体型自适应：限制最宽处横向摆动 ≤6px，最大转角 15°~60°，俯仰 ≤±20°；宽长体型如蜘蛛转得小、窄高体型转得多）；左键形变为该生物（当前形态则取消形变），右键收藏 / 取消收藏；滚轮按行翻页，也可按住右侧滚动条上下拖拽；关闭界面后再次按 `O` 打开会恢复到上次的页签、分类与滚动位置。
   - 卡片悬停提示：除生命值、收录状态、代价与操作提示外，还会显示该生物拥有技能/被动的提示与击杀计数；击杀计数按形变分别累计、重复击杀也会增加，超过 10000 显示为 `10000+`。按住 `Shift` 悬停会显示精确击杀计数，并展开「主动技能：…」与「被动：…」详细说明（被动由实际生效的特性自动推导，也可在 JSON 里补充，见下文）。
-- 被动特性：火焰免疫类生物（烈焰人、岩浆怪、炽足兽等）免疫火焰与岩浆；水生生物（鱼、鱿鱼、溺尸、守卫者等）可在水下呼吸；烈焰人、末影人、炽足兽、雪傀儡接触水会受伤；鸡形变获得缓降效果，下落速度受限且落地不摔伤，下落时鸡模型的左右翅膀会像原版鸡一样扇动；原本能飞的生物（悦灵、蝙蝠、蜜蜂、烈焰人、恶魂、鹦鹉、幻翼、恼鬼等）形变后保留飞行能力，双击空格切换飞行，取消形变自动收回。
+- 被动特性：火焰免疫类生物（烈焰人、岩浆怪、炽足兽等）免疫火焰与岩浆；水生生物（鱼、鱿鱼、溺尸、守卫者等）可在水下呼吸；烈焰人、末影人、炽足兽、雪傀儡接触水会受伤；鸡形变获得缓降效果，下落速度受限且落地不摔伤，下落时鸡模型的左右翅膀会像原版鸡一样扇动；原本能飞的生物（悦灵、蝙蝠、蜜蜂、烈焰人、恶魂、鹦鹉、幻翼、恼鬼等）形变后保留飞行能力，双击空格切换飞行，取消形变自动收回；犰狳形变按住潜行会像原版犰狳一样蜷缩成球（模型切蜷缩壳、播放蜷缩/展开音效），受到的伤害按原版公式变为 (伤害-1)/2 且不低于 0，但蜷缩期间不能自主移动（潜行解除后恢复）。
 - 音效：形变后受伤、死亡、落地音效与脚步声改用形变生物自己的音效（通过假实体调用生物音效逻辑，脚步声按玩家位置播放）；有环境音的生物按环境音间隔随机播放环境音。
 - 环境与温度：骷髅、流浪者、僵尸、僵尸村民、溺尸、幻翼形变后白天暴露在阳光下会燃烧（戴头盔先消耗头盔耐久，损坏后清空头盔栏）；雪傀儡形变在 `snow_golem_melts` 群系持续受到 1 点火焰伤害；蝙蝠形变获得夜视效果。创造模式、旁观与死亡状态不触发燃烧与高温伤害。
 - AI 同类免战：形变成某种生物后，同类型的生物不会主动把玩家选作攻击目标，已在追击的也会放弃；玩家对任意生物造成伤害（近战、弓箭、三叉戟等）后进入 15 秒敌意状态，期间所有敌对生物恢复主动攻击。
-- `V` 键释放当前形变生物的技能：苦力怕同款爆炸（破坏方块，受 mobGriefing 规则控制，不会伤到释放者自己）、末影人瞬移到准星位置、末影螨随机瞬移、烈焰人/恶魂火球、唤魔者尖牙、女巫喷溅药水、雪傀儡雪球连射、羊驼/行商羊驼吐口水、监守者音爆、牛挤奶（手持空铁桶）；冷却中动作栏提示剩余秒数。
+- `V` 键释放当前形变生物的技能：苦力怕同款爆炸（破坏方块，受 mobGriefing 规则控制，不会伤到释放者自己）、末影人瞬移到准星位置、末影螨随机瞬移、烈焰人/恶魂火球、唤魔者尖牙、女巫喷溅药水、雪傀儡雪球连射、羊驼/行商羊驼吐口水、监守者音爆、牛挤奶（手持空铁桶）、美西螈水下呼吸（1 分钟，期间陆地也不会窒息，冷却 1 分 10 秒）；冷却中动作栏提示剩余秒数。
+- 动作与姿态复刻：假实体直接复制玩家的行走动画相位（四肢、翅膀摆动跟手），美西螈在水中快速游动且不消耗氧气（水中不显示氧气条），上岸后爬行较慢并像原版美西螈一样持续消耗氧气（陆地显示氧气条，约 15 秒耗尽后按干涸每秒受到 1 颗心伤害）；鸡与鹦鹉按离地状态扇动翅膀；蝙蝠离地切换飞行/待机动画；骆驼潜行会像原版一样卧下（播放卧下动画与音效、体型与眼高降低 1.43 格、卧下期间不能移动，松开后播起立动画）；狼、鹦鹉潜行会坐下；猫潜行趴下（原版趴睡动作）；狐狸潜行蹲伏压低身体；熊猫潜行坐下；北极熊潜行站立；美西螈潜行侧躺装死；潜影贝潜行合上壳；监守者与嗅探兽潜行会循环播放原版嗅探动作（以上潜行动作均为外观姿态，不改变移动与碰撞箱）。
+- 悦灵形变：手持物品时第三人称按原版悦灵的渲染层把物品渲染在双手抱着（双手抬起动画同步原版插值）；10 格内有唱片机正在播放唱片时自动播放原版悦灵的跳舞动作，唱片播完或离开范围后停止。卡片悬停会显示「该生物拥有额外动作」，按住 Shift 展开具体说明。
 - 形变状态下第一人称空手抬手：显示形变生物的手部模型（人形取左右手臂，四足/羊驼/豹猫/劫掠兽取前腿，灾厄村民与铁傀儡取手臂，鱿鱼取触手，烈焰人取短棒；其余没有手部部件的生物第一人称隐藏手臂），走该生物渲染器自己的渲染层，持物品时照常渲染物品。
 - 形变状态下打开原版物品栏 / 创造模式物品栏：玩家模型预览也显示为形变后的生物，同样跟随鼠标转头并按体型自适应缩放；预览里模型自带的上下浮动按体型衰减（体型相对 1.8 格的比例平方，下限 0.10：悦灵等小体型只保留轻微浮动，人类体型及以上保持原版幅度，世界里不受影响）。
 - 代价不足、未收录等操作会在动作栏给出提示；创造模式下无视代价直接形变（提示框显示「无消耗」）。
@@ -43,7 +45,8 @@
   "attributes": { "max_health": 20.0 }, // 可选，覆盖自动继承的属性目标值（绝对值）
   "ability": "creeper_explode",       // 可选，技能 id 或对象；不写按生物类型回退默认技能，"none" 关闭技能
   "variant": { "powered": true },     // 可选，实体变体 NBT；写了的定义是与基础形态不同的变体卡片
-  "passive": "transformation.passive.slow_falling" // 可选，额外被动说明，字符串或字符串数组，可写本地化键或直接文本
+  "passive": "transformation.passive.slow_falling", // 可选，额外被动说明，字符串或字符串数组，可写本地化键或直接文本
+  "water_breathing_link": true // 可选，默认 false；开启后带水下呼吸效果时岸上窒息形变也不会耗氧
 }
 ```
 
@@ -101,7 +104,9 @@
 - `items[].item` 支持物品 id、标签（`"#minecraft:logs"`）或原版 Ingredient 写法（数组 / `{"item":...}` / `{"tag":...}`）；`count` 不写默认 1。
 - `xp_levels` 扣当前经验等级；`xp_points` 扣总经验值（不是单个等级内的进度，按「等级累计总经验 + 当前经验条进度」换算，可能掉级）；`items` 按背包内满足条件的物品总数扣除。
 - `enableCosts` 为 `false` 或玩家处于创造模式时不检查也不扣除任何代价。
-- `attributes` 默认从生物类型默认属性自动继承（不含 `scale` 与 `movement_speed`），写了的键以 JSON 为准；可用键：`max_health`、`movement_speed`、`attack_damage`、`attack_speed`、`attack_knockback`、`armor`、`armor_toughness`、`knockback_resistance`、`step_height`、`scale`、`jump_strength`、`entity_interaction_range`、`block_interaction_range`、`safe_fall_distance`、`fall_damage_multiplier`、`gravity`、`luck`。
+- 内置犰狳额外把 `attributes.movement_speed` 设为 `0.077`：行走比玩家常速慢，疾跑时乘原版 +30% 后约为 `0.1`，正好等于原来的常速。
+- 内置美西螈只设 `attributes.swim_speed: 3.0`：1.21.1 的 `LivingEntity.travel` 会把水中加速度直接乘 `swim_speed`，等效普通玩家游泳的约 3 倍；刻意不改 `movement_speed`，否则提高玩家移速会触发视野拉伸的"加速特效"。陆地上由移动注入把水平移动输入乘 `0.5`，等效回落为 `0.05` 的慢爬速度。
+- `attributes` 默认从生物类型默认属性自动继承（不含 `scale` 与 `movement_speed`），写了的键以 JSON 为准；可用键：`max_health`、`movement_speed`、`swim_speed`、`attack_damage`、`attack_speed`、`attack_knockback`、`armor`、`armor_toughness`、`knockback_resistance`、`step_height`、`scale`、`jump_strength`、`entity_interaction_range`、`block_interaction_range`、`safe_fall_distance`、`fall_damage_multiplier`、`gravity`、`luck`。
 
 **技能 ability**：形变生物的 V 键技能由 JSON 决定，字段里写技能 id，内部按 id 找处理器调用；冷却刻数、伤害等参数也都在 JSON 里配，不需要改代码。
 
@@ -179,9 +184,10 @@
 - `cow_milk`：默认冷却 100 刻（5 秒）；参数 `hunger_ticks`（200）；手持空铁桶挤奶
 - `damage_ray`：默认冷却 40 刻（2 秒）；参数 `range`（15）、`damage`（8）、`knockback`（0.5）、`bypass_armor`（false）；通用伤害射线，沿视线命中射线上所有生物并击退，`bypass_armor` 为 true 时改用无视护甲的魔法伤害
 - `damage_area`：默认冷却 60 刻（3 秒）；参数 `radius`（4）、`damage`（6）、`knockback`（0.5）、`bypass_armor`（false）；通用范围伤害，对自身周围半径内生物造成伤害并向外击退，不含释放者自己
-- `apply_effects`：默认冷却 200 刻（10 秒）；参数 `target`（self，可写 nearby 对周围生物生效）、`radius`（5，nearby 时作用半径）、`include_self`（false，nearby 时是否也加给自己）；配合 `ability.effects` 数组使用，把列出的状态效果加给目标，未知效果 id 会记一次警告并跳过，没有任何有效效果时不进冷却
+- `apply_effects`：默认冷却 200 刻（10 秒）；参数 `target`（self，可写 nearby 对周围生物生效）、`radius`（5，nearby 时作用半径）、`include_self`（false，nearby 时是否也加给自己）；配合 `ability.effects` 数组使用，把列出的状态效果加给目标，未知效果 id 会记一次警告并跳过，没有任何有效效果时不进冷却。内置美西螈用此技能给自己上 1 分钟水下呼吸，并开启 `water_breathing_link` 让效果期间陆地也不窒息
+- `give_item`：默认冷却 200 刻；参数 `item`（物品资源 id，必填，如 `minecraft:armadillo_scute`）、`count`（数量，默认 1，上限 6400）；把物品直接放进背包，背包满时掉在脚下，物品 id 不存在时记一次警告并跳过且不进冷却。内置犰狳形变使用该技能：冷却 3600 刻（3 分钟）给 1 片犰狳鳞甲
 
-被动说明：按住 Shift 时，被动会优先按实际生效的特性自动推导并显示——夜视（蝙蝠）、缓降（鸡）、飞行（`transformation:can_fly` 标签）、火焰免疫（`fireImmune` 生物）、水下呼吸（`can_breathe_under_water` 标签）、怕水（`water_sensitive` 标签）、日光燃烧（`burns_in_daylight` 标签）、高温融化（`melts_in_hot_biome` 标签）；想额外补充或给模组生物写自定义被动时在 JSON 里加 `passive` 即可，例如：
+被动说明：按住 Shift 时，被动会优先按实际生效的特性自动推导并显示——夜视（`transformation:night_vision` 标签，默认蝙蝠）、缓降（`transformation:slow_falling` 标签，默认鸡）、飞行（`transformation:can_fly` 标签）、火焰免疫（`fireImmune` 生物）、水下呼吸（`can_breathe_under_water` 标签）、怕水（`water_sensitive` 标签）、日光燃烧（`burns_in_daylight` 标签）、高温融化（`melts_in_hot_biome` 标签），犰狳蜷缩、美西螈水陆两栖、骆驼卧下等带额外 JSON 说明的被动（`passive` 字段）也会一并显示（美西螈的该说明已覆盖水下呼吸，只显示这一条，不重复展示通用水下呼吸条目）。详情里的“该生物拥有被动能力”“该生物拥有技能”两条提示由 `transformation:has_passive` / `transformation:has_ability` 标签驱动，新增形变只需把实体 id 加进对应标签即可显示；只打标签没写具体说明时显示通用文案。想写具体说明时仍在 JSON 里加 `passive` 或 `ability`，例如：
 
 ```json
 // 单个本地化键或文本
@@ -220,11 +226,15 @@
 
 ## 兼容其他模组与数据包
 
-- **被动特性标签化**：内置判断改为读实体类型标签，其他模组/数据包可以往同名标签里追加自己的生物（`data/transformation/tags/entity_type/<标签>.json`，`replace` 用 `false`）：
+- **全部自定义实体类型标签已 datagen 化**：标签键统一在 `com.chinaex123.transformation.init.MODEntityTags` 注册，内容由 `MODEntityTagsProvider` 生成到 `src/generated/resources/data/transformation/tags/entity_type/`。改内置名单时改 provider 里的常量表后跑 `gradlew runData`，不要去编辑生成目录；源码 `src/main/resources` 下不再保留手写标签。其他模组/数据包仍可往同名标签追加自己的生物（`data/transformation/tags/entity_type/<标签>.json`，`replace` 用 `false`）：
   - `transformation:burns_in_daylight`（默认：skeleton、stray、zombie、zombie_villager、drowned、phantom）——白天阳光燃烧。
   - `transformation:water_sensitive`（默认：blaze、enderman、strider、snow_golem）——接触水受伤。
   - `transformation:melts_in_hot_biome`（默认：snow_golem）——在 `snow_golem_melts` 群系持续受伤。
   - `transformation:can_fly`（默认：allay、bat、bee、blaze、ender_dragon、ghast、parrot、phantom、vex、wither）——形变后保留飞行能力（双击空格切换飞行）。
+  - `transformation:drowns_on_land`（默认：axolotl、cod、dolphin、elder_guardian、glow_squid、guardian、pufferfish、salmon、squid、tadpole、tropical_fish、turtle）——岸上会窒息：水中/雨中/气泡柱里回满氧气且不显示氧气条，上岸后每刻消耗 1 点氧气（约 15 秒耗尽），耗尽后按原版美西螈的干涸方式造成 2 点伤害；这些内置水生形变都开启了 `water_breathing_link`，带着水下呼吸效果时陆地也不窒息。
+  - `transformation:undrownable`（默认为空）——在水中和陆地上都不会窒息，优先级高于 `drowns_on_land`；给任意实体 id 打上该标签即可让对应形变完全跳过氧气机制。
+  - `transformation:night_vision`（默认 bat）、`transformation:slow_falling`（默认 chicken）——形变后的虚拟夜视与缓降，原先写死在代码里的类型判断已改为标签。
+  - `transformation:has_passive`、`transformation:has_ability`、`transformation:has_extra_action`——只控制详情提示是否显示“该生物拥有被动能力”“该生物拥有技能”“该生物拥有额外动作”，默认收录当前所有内置被动/技能形变，extra_action 默认只有 allay；新增形变加标签即可显示，和 JSON 的 `passive` / `ability` 是或的关系，不会让旧数据包失效。额外动作的详细文案按实体路径查 `transformation.extra_action.<实体路径>`（如 `transformation.extra_action.allay`），没有则显示通用文案。按住 Shift 展开的说明会自动按中文分号、英文分号、顿号、竖线或换行拆条：只有一条时仍是「标题：内容」单行，两条及以上改成标题单独一行、每条前面加「- 」各占一行；主动技能、被动、额外动作三处都适用。
   - 火焰免疫直接读 `EntityType.fireImmune()`，水下呼吸读原版 `#minecraft:can_breathe_under_water` 标签，模组生物只要类型注册时设置或数据包打标签即可生效。
 - **同类免战**：`json` 里写任意模组生物，形变成该生物后同 `EntityType` 的模组生物自动免战，无需额外适配。除了原版 `NearestAttackableTargetGoal` 与 `TargetGoal` 两处拦截，还在 `Mob.setTarget` 入口统一过滤，Brain 驱动（猪灵、疣猪兽等）与模组自定义索敌只要走 `setTarget` 也会被拦下。需要“同族跨类型”“捕食者/猎物”等规则时用 API 追加：
   ```java
