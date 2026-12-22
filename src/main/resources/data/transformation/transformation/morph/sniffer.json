@@ -1,5 +1,10 @@
 {
   "entity": "minecraft:sniffer",
   "category": "animal",
-  "xp_points": 100
+  "xp_points": 100,
+  "ability": {
+    "type": "sniff_dig",
+    "description": "transformation.ability.desc.sniff_dig",
+    "cooldown_ticks": 7200
+  }
 }

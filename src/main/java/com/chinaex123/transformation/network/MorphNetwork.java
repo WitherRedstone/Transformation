@@ -28,6 +28,17 @@ public final class MorphNetwork {
         registrar.playToServer(C2SAbilityPayload.TYPE, C2SAbilityPayload.STREAM_CODEC, MorphNetwork::handleAbility);
         registrar.playToClient(S2CSoulAbsorbPayload.TYPE, S2CSoulAbsorbPayload.STREAM_CODEC, MorphNetwork::handleSoulAbsorb);
         registrar.playToClient(S2CGoatStatePayload.TYPE, S2CGoatStatePayload.STREAM_CODEC, MorphNetwork::handleGoatState);
+        registrar.playToClient(S2CSniffPayload.TYPE, S2CSniffPayload.STREAM_CODEC, MorphNetwork::handleSniff);
+    }
+
+    /**
+     * 客户端处理嗅探动画开始包。
+     *
+     * @param payload 嗅探动画包
+     * @param context 网络包上下文
+     */
+    private static void handleSniff(S2CSniffPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ClientPayloadHandlers.handleSniff(payload));
     }
 
     /**

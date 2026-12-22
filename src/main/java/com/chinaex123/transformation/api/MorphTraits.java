@@ -81,6 +81,21 @@ public final class MorphTraits {
     /** 青蛙形变击杀岩浆怪掉落对应蛙明灯的概率：25%。 */
     public static final float FROGLIGHT_DROP_CHANCE = 0.25F;
 
+    /** 鹦鹉形变吃曲奇获得中毒的时长：45 秒，按 20 tick/秒换算。 */
+    public static final int PARROT_COOKIE_POISON_TICKS = 900;
+
+    /** 鹦鹉形变吃曲奇获得中毒的等级：中毒 V（amplifier 4）。 */
+    public static final int PARROT_COOKIE_POISON_AMPLIFIER = 4;
+
+    /** 兔子形变跳跃提升等级：跳跃提升 III（amplifier 2）。 */
+    public static final int RABBIT_JUMP_AMPLIFIER = 2;
+
+    /** 炽足兽形变在熔岩外的移动输入倍率：原速的 50%。 */
+    public static final double STRIDER_LAND_SPEED_FACTOR = 0.5D;
+
+    /** 嗅探兽形变嗅探动画总时长，与原版 Sniffer 嗅探加挖掘节奏一致。 */
+    public static final int SNIFF_DIG_TICKS = 100;
+
     /** 玩家上一 tick 是否处于骆驼卧姿，用于检测松开潜行的上升沿。 */
     private static final Map<Integer, Boolean> CAMEL_WAS_SITTING = new HashMap<>();
 
@@ -225,6 +240,36 @@ public final class MorphTraits {
     /** 判断该生物类型形变后是否拥有青蛙陆地动作与蛙明灯掉落。 */
     public static boolean hasFrogTraits(@Nullable EntityType<?> type) {
         return MODEntityTags.has(type, MODEntityTags.FROG_TRAITS);
+    }
+
+    /** 判断该生物类型形变后是否会在唱片机开始播放时跳舞、且吃曲奇会中毒。 */
+    public static boolean hasParrotTraits(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.PARROT_TRAITS);
+    }
+
+    /** 判断该生物类型形变后是否获得跳跃提升 3。 */
+    public static boolean hasRabbitJump(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.RABBIT_JUMP);
+    }
+
+    /** 判断该生物类型形变后是否行走留下雪片。 */
+    public static boolean hasSnowTrails(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.SNOW_TRAILS);
+    }
+
+    /** 判断该生物类型形变后是否离开岩浆会寒颤发紫、熔岩外移速减半。 */
+    public static boolean hasStriderTraits(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.STRIDER_TRAITS);
+    }
+
+    /** 判断该生物类型形变后是否交易降价 20%。 */
+    public static boolean hasVillagerDiscount(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.VILLAGER_DISCOUNT);
+    }
+
+    /** 判断该生物类型形变后是否交易涨价 10%。 */
+    public static boolean hasWandererMarkup(@Nullable EntityType<?> type) {
+        return MODEntityTags.has(type, MODEntityTags.WANDERER_MARKUP);
     }
 
     /**
@@ -406,6 +451,25 @@ public final class MorphTraits {
         if (hasFrogTraits(type)) {
             keys.add("transformation.passive.frog_land_slow");
             keys.add("transformation.passive.frog_tongue");
+        }
+        if (hasParrotTraits(type)) {
+            keys.add("transformation.passive.parrot_dance");
+            keys.add("transformation.passive.parrot_cookie");
+        }
+        if (hasRabbitJump(type)) {
+            keys.add("transformation.passive.rabbit_jump");
+        }
+        if (hasSnowTrails(type)) {
+            keys.add("transformation.passive.snow_trails");
+        }
+        if (hasStriderTraits(type)) {
+            keys.add("transformation.passive.strider_cold");
+        }
+        if (hasVillagerDiscount(type)) {
+            keys.add("transformation.passive.villager_discount");
+        }
+        if (hasWandererMarkup(type)) {
+            keys.add("transformation.passive.wanderer_markup");
         }
         if (canFly(type)) {
             keys.add("transformation.passive.flight");

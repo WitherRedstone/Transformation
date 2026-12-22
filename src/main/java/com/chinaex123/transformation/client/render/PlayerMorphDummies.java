@@ -55,6 +55,9 @@ public final class PlayerMorphDummies {
     /** 悦灵形变当前是否应跳舞的缓存，按玩家实体 id 索引，每 10 刻重查一次附近唱片机。 */
     private static final Map<Integer, Boolean> ALLAY_DANCING = new HashMap<>();
 
+    /** 鹦鹉形变是否处于唱片机跳舞状态，按玩家 id 缓存，每 10 tick 刷新。 */
+    private static final Map<Integer, Boolean> PARROT_DANCING = new HashMap<>();
+
     /** 铁傀儡形变挥拳动画计时器，按玩家实体 id 索引，值域为原版的 10→0。 */
     private static final Map<Integer, Integer> GOLEM_ATTACK_TICKS = new HashMap<>();
 
@@ -156,6 +159,7 @@ public final class PlayerMorphDummies {
                 iterator.remove();
                 CAMEL_POSES.remove(entry.getKey());
                 ALLAY_DANCING.remove(entry.getKey());
+                PARROT_DANCING.remove(entry.getKey());
                 GOLEM_ATTACK_TICKS.remove(entry.getKey());
             }
         }
@@ -346,6 +350,12 @@ public final class PlayerMorphDummies {
      * @param player 对应的玩家
      */
     private static void tickParrotWings(Parrot parrot, Player player) {
+        // 唱片机开始播放时跳舞：复用悦灵的 10 格播放检测，每 10 tick 刷新一次
+        if (player.tickCount % 10 == 0) {
+            PARROT_DANCING.put(player.getId(), isJukeboxPlayingNearby(player));
+        }
+        boolean dancing = PARROT_DANCING.getOrDefault(player.getId(), false);
+        parrot.setRecordPlayingNearby(player.blockPosition(), dancing);
         parrot.oFlap = parrot.flap;
         parrot.oFlapSpeed = parrot.flapSpeed;
         boolean airborne = !player.onGround() && !player.isPassenger();
@@ -746,6 +756,7 @@ public final class PlayerMorphDummies {
         ENTRIES.clear();
         CAMEL_POSES.clear();
         ALLAY_DANCING.clear();
+        PARROT_DANCING.clear();
         GOLEM_ATTACK_TICKS.clear();
         JukeboxPlaybackTracker.clear();
     }

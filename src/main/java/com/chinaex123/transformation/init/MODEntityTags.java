@@ -66,6 +66,24 @@ public final class MODEntityTags {
     /** 形变后陆地慢走、腮部鼓动、潜行伸舌的青蛙标签。 */
     public static final TagKey<EntityType<?>> FROG_TRAITS = tag("frog_traits");
 
+    /** 形变后在唱片机开始播放时跳舞、且吃曲奇会中毒的鹦鹉标签。 */
+    public static final TagKey<EntityType<?>> PARROT_TRAITS = tag("parrot_traits");
+
+    /** 形变后获得跳跃提升 3 的兔子标签。 */
+    public static final TagKey<EntityType<?>> RABBIT_JUMP = tag("rabbit_jump");
+
+    /** 形变后行走会在地面留下雪片的雪傀儡标签。 */
+    public static final TagKey<EntityType<?>> SNOW_TRAILS = tag("snow_trails");
+
+    /** 形变后离开岩浆会寒颤发紫、熔岩外移速减半的炽足兽标签。 */
+    public static final TagKey<EntityType<?>> STRIDER_TRAITS = tag("strider_traits");
+
+    /** 形变后与村民/流浪商人交易更便宜的村民标签。 */
+    public static final TagKey<EntityType<?>> VILLAGER_DISCOUNT = tag("villager_discount");
+
+    /** 形变后与村民/流浪商人交易更贵的流浪商人标签。 */
+    public static final TagKey<EntityType<?>> WANDERER_MARKUP = tag("wanderer_markup");
+
     /** 详情界面显示“该生物拥有被动能力”的生物标签，新增形变只需加入该标签即可显示。 */
     public static final TagKey<EntityType<?>> HAS_PASSIVE = tag("has_passive");
 

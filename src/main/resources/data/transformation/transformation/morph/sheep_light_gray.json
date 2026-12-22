@@ -4,6 +4,14 @@
   "name_color": "#B8B8B8",
   "category": "animal",
   "xp_points": 100,
+  "ability": {
+    "type": "shear_wool",
+    "description": "transformation.ability.desc.shear_wool",
+    "cooldown_ticks": 7200,
+    "params": {
+      "count": 1
+    }
+  },
   "variant": {
     "Color": 8
   }

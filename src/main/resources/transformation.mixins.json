@@ -5,6 +5,7 @@
   "mixins": [
     "EntityTraitsMixin",
     "LivingEntityTraitsMixin",
+    "MerchantTradePriceMixin",
     "MobFleeFelineMixin",
     "MobTargetTruceMixin",
     "NearestAttackableTargetGoalTruceMixin",

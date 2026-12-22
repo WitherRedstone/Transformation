@@ -86,12 +86,30 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
     private static final List<EntityType<?>> JSON_PASSIVE = List.of(
             EntityType.ARMADILLO, EntityType.AXOLOTL, EntityType.CAMEL, EntityType.CHICKEN);
 
+    /** 鹦鹉：唱片机开始播放时跳舞，吃曲奇会中毒。 */
+    private static final List<EntityType<?>> PARROT_TRAITS = List.of(EntityType.PARROT);
+
+    /** 兔子：跳跃提升 3。 */
+    private static final List<EntityType<?>> RABBIT_JUMP = List.of(EntityType.RABBIT);
+
+    /** 雪傀儡：行走留下雪片。 */
+    private static final List<EntityType<?>> SNOW_TRAILS = List.of(EntityType.SNOW_GOLEM);
+
+    /** 炽足兽：离开岩浆寒颤发紫、熔岩外移速减半。 */
+    private static final List<EntityType<?>> STRIDER_TRAITS = List.of(EntityType.STRIDER);
+
+    /** 村民：交易降价 20%。 */
+    private static final List<EntityType<?>> VILLAGER_DISCOUNT = List.of(EntityType.VILLAGER);
+
+    /** 流浪商人：交易涨价 10%。 */
+    private static final List<EntityType<?>> WANDERER_MARKUP = List.of(EntityType.WANDERING_TRADER);
+
     /** 带技能的内置形变，按实体类型去重。 */
     private static final List<EntityType<?>> HAS_ABILITY = List.of(
             EntityType.ARMADILLO, EntityType.AXOLOTL, EntityType.BLAZE, EntityType.CHICKEN, EntityType.COW,
             EntityType.CREEPER, EntityType.DOLPHIN, EntityType.ENDERMAN, EntityType.ENDERMITE, EntityType.EVOKER,
-            EntityType.GHAST, EntityType.GOAT, EntityType.LLAMA, EntityType.MOOSHROOM, EntityType.SNOW_GOLEM,
-            EntityType.TRADER_LLAMA, EntityType.WARDEN, EntityType.WITCH);
+            EntityType.GHAST, EntityType.GOAT, EntityType.LLAMA, EntityType.MOOSHROOM, EntityType.SHEEP,
+            EntityType.SNIFFER, EntityType.SNOW_GOLEM, EntityType.TRADER_LLAMA, EntityType.WARDEN, EntityType.WITCH);
 
     public MODEntityTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookup,
                                  ExistingFileHelper existingFileHelper) {
@@ -120,6 +138,12 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
         addAll(MODEntityTags.MOUNT_SPEED, MOUNT_SPEED);
         addAll(MODEntityTags.FOX_TERRAIN, FOX_TERRAIN);
         addAll(MODEntityTags.FROG_TRAITS, FROG_TRAITS);
+        addAll(MODEntityTags.PARROT_TRAITS, PARROT_TRAITS);
+        addAll(MODEntityTags.RABBIT_JUMP, RABBIT_JUMP);
+        addAll(MODEntityTags.SNOW_TRAILS, SNOW_TRAILS);
+        addAll(MODEntityTags.STRIDER_TRAITS, STRIDER_TRAITS);
+        addAll(MODEntityTags.VILLAGER_DISCOUNT, VILLAGER_DISCOUNT);
+        addAll(MODEntityTags.WANDERER_MARKUP, WANDERER_MARKUP);
 
         Set<EntityType<?>> passive = new LinkedHashSet<>();
         passive.addAll(NIGHT_VISION);
@@ -134,6 +158,12 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
         passive.addAll(MOUNT_SPEED);
         passive.addAll(FOX_TERRAIN);
         passive.addAll(FROG_TRAITS);
+        passive.addAll(PARROT_TRAITS);
+        passive.addAll(RABBIT_JUMP);
+        passive.addAll(SNOW_TRAILS);
+        passive.addAll(STRIDER_TRAITS);
+        passive.addAll(VILLAGER_DISCOUNT);
+        passive.addAll(WANDERER_MARKUP);
         passive.addAll(CAN_FLY);
         passive.addAll(DROWNS_ON_LAND);
         passive.addAll(WATER_SENSITIVE);

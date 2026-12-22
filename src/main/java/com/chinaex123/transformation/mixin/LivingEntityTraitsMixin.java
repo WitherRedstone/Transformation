@@ -1,6 +1,7 @@
 package com.chinaex123.transformation.mixin;
 
 import com.chinaex123.transformation.api.MorphTraits;
+import com.chinaex123.transformation.api.ability.MorphAbilities;
 import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -69,7 +70,7 @@ public abstract class LivingEntityTraitsMixin {
             return travelVector;
         }
         if (MorphTraits.isArmadilloCurled(player) || MorphTraits.isCamelSitting(player)
-                || MorphTraits.isCamelRising(player)) {
+                || MorphTraits.isCamelRising(player) || MorphAbilities.isSniffing(player)) {
             return new Vec3(0.0D, travelVector.y, 0.0D);
         }
         if (!player.getAbilities().flying && !player.isFallFlying()) {
@@ -89,6 +90,8 @@ public abstract class LivingEntityTraitsMixin {
                 factor = player.isSprinting() ? MorphTraits.FELINE_SPRINT_FACTOR : MorphTraits.FELINE_WALK_FACTOR;
             } else if (MorphTraits.hasMountSpeed(type)) {
                 factor = MorphTraits.MOUNT_WALK_FACTOR;
+            } else if (MorphTraits.hasStriderTraits(type) && !player.isInLava()) {
+                factor = MorphTraits.STRIDER_LAND_SPEED_FACTOR;
             }
             if (factor != 1.0D) {
                 return new Vec3(travelVector.x * factor, travelVector.y, travelVector.z * factor);

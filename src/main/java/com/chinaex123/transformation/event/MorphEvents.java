@@ -17,6 +17,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.*;
@@ -51,6 +52,7 @@ public final class MorphEvents {
         NeoForge.EVENT_BUS.addListener(MorphEvents::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onLivingIncomingDamage);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onMobEffectApplicable);
+        NeoForge.EVENT_BUS.addListener(MorphEvents::onItemUseFinish);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onServerStopped);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onServerStarted);
@@ -74,6 +76,18 @@ public final class MorphEvents {
                 player.heal(MorphTraits.CAMEL_REGEN_AMOUNT);
             }
             MorphAbilities.tickGoatCharge(player);
+            MorphAbilities.tickSniffDig(player);
+            MorphAbilities.leaveSnowTrail(player);
+            // 兔子形变持续获得跳跃提升 III，效果每 tick 补到 40 刻，切回形态后自然消退
+            if (MorphTraits.hasRabbitJump(type)
+                    && (player.getEffect(MobEffects.JUMP) == null
+                        || player.getEffect(MobEffects.JUMP).getAmplifier() != MorphTraits.RABBIT_JUMP_AMPLIFIER)) {
+                player.addEffect(new MobEffectInstance(MobEffects.JUMP, 40,
+                        MorphTraits.RABBIT_JUMP_AMPLIFIER, false, false));
+            } else if (MorphTraits.hasRabbitJump(type) && player.getEffect(MobEffects.JUMP).getDuration() < 30) {
+                player.addEffect(new MobEffectInstance(MobEffects.JUMP, 40,
+                        MorphTraits.RABBIT_JUMP_AMPLIFIER, false, false));
+            }
         }
     }
 
@@ -87,6 +101,21 @@ public final class MorphEvents {
                 && MobEffects.DIG_SLOWDOWN.equals(event.getEffectInstance().getEffect())
                 && MorphTraits.miningFatigueImmune(MorphTraits.currentType(player))) {
             event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+        }
+    }
+
+    /**
+     * 鹦鹉形变吃完曲奇后获得 45 秒中毒 V。
+     *
+     * @param event 物品使用完成事件
+     */
+    private static void onItemUseFinish(LivingEntityUseItemEvent.Finish event) {
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        if (event.getItem().is(Items.COOKIE) && MorphTraits.hasParrotTraits(MorphTraits.currentType(player))) {
+            player.addEffect(new MobEffectInstance(MobEffects.POISON,
+                    MorphTraits.PARROT_COOKIE_POISON_TICKS, MorphTraits.PARROT_COOKIE_POISON_AMPLIFIER));
         }
     }
 

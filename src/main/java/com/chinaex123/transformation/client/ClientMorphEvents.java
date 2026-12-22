@@ -324,6 +324,24 @@ public final class ClientMorphEvents {
             goat.getEntityData().set(GoatHornAccessor.transformation$leftHornKey(), horns >= 1);
             goat.getEntityData().set(GoatHornAccessor.transformation$rightHornKey(), horns >= 2);
         }
+        if (dummy instanceof net.minecraft.world.entity.monster.Strider strider) {
+            // 离开岩浆时原版切冷色纹理并发抖；假实体不跑 aiStep，这里按玩家所在流体同步
+            strider.setSuffocating(!player.isInLava());
+        }
+        if (dummy instanceof net.minecraft.world.entity.animal.sniffer.Sniffer sniffer) {
+            // 嗅探动画：按服务端下发的时间推进嗅探→挖掘阶段，结束后回到待机
+            long elapsed = ClientPayloadHandlers.sniffElapsed(player.getId(), player.tickCount);
+            if (elapsed >= 0L && elapsed < 50L) {
+                sniffer.transitionTo(net.minecraft.world.entity.animal.sniffer.Sniffer.State.SNIFFING);
+            } else if (elapsed >= 50L && elapsed < 100L) {
+                sniffer.transitionTo(net.minecraft.world.entity.animal.sniffer.Sniffer.State.DIGGING);
+            } else {
+                sniffer.transitionTo(net.minecraft.world.entity.animal.sniffer.Sniffer.State.IDLING);
+                if (elapsed >= 100L) {
+                    ClientPayloadHandlers.clearSniff(player.getId());
+                }
+            }
+        }
         Pose pose = player.getPose();
         if (dummy instanceof Camel && (MorphTraits.isCamelSitting(player) || MorphTraits.isCamelRising(player))) {
             pose = Pose.SITTING;

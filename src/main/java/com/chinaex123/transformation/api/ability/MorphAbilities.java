@@ -3,8 +3,10 @@ package com.chinaex123.transformation.api.ability;
 import com.chinaex123.transformation.Transformation;
 import com.chinaex123.transformation.api.MorphApi;
 import com.chinaex123.transformation.api.MorphDefinition;
+import com.chinaex123.transformation.api.MorphTraits;
 import com.chinaex123.transformation.init.MODBlockTags;
 import com.chinaex123.transformation.network.S2CGoatStatePayload;
+import com.chinaex123.transformation.network.S2CSniffPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -32,6 +34,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.*;
@@ -46,7 +49,10 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.neoforged.neoforge.event.EventHooks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -83,6 +89,32 @@ public final class MorphAbilities {
 
     /** 玩家 uuid 到当前剩余山羊角数量的映射，仅服务端运行期使用。 */
     private static final Map<UUID, Integer> GOAT_HORNS = new ConcurrentHashMap<>();
+
+    /** 玩家 uuid 到嗅探挖掘完成刻的映射，仅服务端运行期使用。 */
+    private static final Map<UUID, Long> SNIFF_DIGS = new ConcurrentHashMap<>();
+
+    /**
+     * 玩家实体 id 到嗅探开始刻的映射，服务端与客户端各自维护，供 travel 注入锁住移动。
+     * <p>
+     * 服务端写 gameTime、客户端写本地 tickCount，读取时按当前所在端取对应时间基准；
+     * 超过 SNIFF_DIG_TICKS 自动失效，避免漏清理后永久锁死移动。
+     */
+    private static final Map<Integer, Long> SNIFFING_PLAYERS = new ConcurrentHashMap<>();
+
+    /** 客户端收到嗅探同步包时登记本地开始刻。 */
+    public static void markClientSniff(int playerId, long clientTick) {
+        SNIFFING_PLAYERS.put(playerId, clientTick);
+    }
+
+    /** 判断玩家当前是否处于嗅探动画中，服务端与客户端均可调用。 */
+    public static boolean isSniffing(Player player) {
+        Long start = SNIFFING_PLAYERS.get(player.getId());
+        if (start == null) {
+            return false;
+        }
+        long now = player.level().isClientSide() ? player.tickCount : player.level().getGameTime();
+        return now - start < MorphTraits.SNIFF_DIG_TICKS;
+    }
 
     /** 山羊冲撞的默认持续刻数，20 刻约 1 秒。 */
     private static final int GOAT_CHARGE_TICKS = 20;
@@ -302,6 +334,10 @@ public final class MorphAbilities {
         registerHandler("goat_charge", params -> new SimpleAbility(200,
                 player -> goatCharge(player, params.getInt("duration_ticks", GOAT_CHARGE_TICKS),
                         params.getFloat("speed", GOAT_CHARGE_SPEED))));
+        registerHandler("shear_wool", params -> new SimpleAbility(7200,
+                player -> shearWool(player, params.getInt("count", 1))));
+        registerHandler("sniff_dig", params -> new SimpleAbility(7200,
+                player -> sniffDig(player)));
 
         // 没有在 JSON 里写 ability 的生物按类型回退到这些默认技能
         TYPE_ABILITIES.put(EntityType.CREEPER, new SimpleAbility(200, MorphAbilities::creeperExplode));
@@ -317,6 +353,8 @@ public final class MorphAbilities {
         TYPE_ABILITIES.put(EntityType.WARDEN, new SimpleAbility(200, MorphAbilities::wardenSonicBoom));
         TYPE_ABILITIES.put(EntityType.COW, new SimpleAbility(100, MorphAbilities::cowMilk));
         TYPE_ABILITIES.put(EntityType.MOOSHROOM, new SimpleAbility(100, player -> mooshroomStew(player, 200)));
+        TYPE_ABILITIES.put(EntityType.SHEEP, new SimpleAbility(7200, player -> shearWool(player, 1)));
+        TYPE_ABILITIES.put(EntityType.SNIFFER, new SimpleAbility(7200, MorphAbilities::sniffDig));
     }
 
     /**
@@ -475,6 +513,8 @@ public final class MorphAbilities {
      */
     public static void resetGoatState(ServerPlayer player) {
         GOAT_CHARGES.remove(player.getUUID());
+        SNIFF_DIGS.remove(player.getUUID());
+        SNIFFING_PLAYERS.remove(player.getId());
         syncGoatHorns(player, initialGoatHorns(player));
     }
 
@@ -493,6 +533,8 @@ public final class MorphAbilities {
     public static void clearRuntimeState() {
         GOAT_CHARGES.clear();
         GOAT_HORNS.clear();
+        SNIFF_DIGS.clear();
+        SNIFFING_PLAYERS.clear();
     }
 
     /**
@@ -917,6 +959,111 @@ public final class MorphAbilities {
         }
         playAt(player.serverLevel(), player, SoundEvents.MOOSHROOM_MILK, 1.0F, 1.0F);
         return true;
+    }
+
+    /**
+     * 羊技能：手持剪刀时剪下羊毛掉在脚边，未持剪刀则提示并失败。
+     *
+     * @param player 释放技能的玩家
+     * @param count  剪下的羊毛数量
+     * @return 成功剪毛返回 true
+     */
+    private static boolean shearWool(ServerPlayer player, int count) {
+        boolean hasShears = false;
+        for (InteractionHand hand : InteractionHand.values()) {
+            if (player.getItemInHand(hand).is(Items.SHEARS)) {
+                hasShears = true;
+                break;
+            }
+        }
+        if (!hasShears) {
+            player.displayClientMessage(Component.translatable("transformation.ability.sheep_need_shears"), true);
+            return false;
+        }
+        ItemStack wool = new ItemStack(Items.WHITE_WOOL, Math.clamp(count, 1, 64));
+        player.spawnAtLocation(wool);
+        playAt(player.serverLevel(), player, SoundEvents.SHEEP_SHEAR, 1.0F, 1.0F);
+        return true;
+    }
+
+    /**
+     * 嗅探兽技能：站在可嗅探方块上时开始嗅探，动画结束后掉出随机嗅探战利品。
+     * <p>
+     * 只校验站立方块是否命中 sniff_dig_blocks 标签；实际掉落延迟到 tickSniffDig。
+     *
+     * @param player 释放技能的玩家
+     * @return 开始嗅探返回 true
+     */
+    private static boolean sniffDig(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        BlockPos below = player.getOnPos();
+        if (!level.getBlockState(below).is(MODBlockTags.SNIFF_DIG_BLOCKS)) {
+            player.displayClientMessage(Component.translatable("transformation.ability.sniff_wrong_block"), true);
+            return false;
+        }
+        long now = level.getGameTime();
+        SNIFF_DIGS.put(player.getUUID(), now + MorphTraits.SNIFF_DIG_TICKS);
+        SNIFFING_PLAYERS.put(player.getId(), now);
+        PacketDistributor.sendToPlayer(player, new S2CSniffPayload(player.getId()));
+        playAt(level, player, SoundEvents.SNIFFER_SNIFFING, 1.0F, 1.0F);
+        return true;
+    }
+
+    /**
+     * 每 tick 推进嗅探挖掘，到时掉出随机嗅探战利品。
+     *
+     * @param player 正在嗅探的服务端玩家
+     */
+    public static void tickSniffDig(ServerPlayer player) {
+        Long readyAt = SNIFF_DIGS.get(player.getUUID());
+        if (readyAt == null) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        if (!player.isAlive() || level.getGameTime() < readyAt) {
+            return;
+        }
+        SNIFF_DIGS.remove(player.getUUID());
+        SNIFFING_PLAYERS.remove(player.getId());
+        Item[] loot = {Items.TORCHFLOWER_SEEDS, Items.PITCHER_POD, Items.WHEAT_SEEDS,
+                Items.BEETROOT_SEEDS, Items.CARROT, Items.POTATO};
+        ItemStack drop = new ItemStack(loot[player.getRandom().nextInt(loot.length)]);
+        player.spawnAtLocation(drop);
+        playAt(level, player, SoundEvents.SNIFFER_DIGGING, 1.0F, 1.0F);
+    }
+
+    /** 判断玩家当前是否处于嗅探动画中，供客户端动画同步读取。 */
+    public static boolean isSniffDigging(ServerPlayer player) {
+        return SNIFF_DIGS.containsKey(player.getUUID());
+    }
+
+    /**
+     * 雪傀儡形变行走时在脚下留下雪层，逻辑与原版 SnowGolem.aiStep 一致：
+     * 在脚边四个偏移格上，若该格是空气且雪可以存活，就放置一层雪并发出方块放置事件。
+     * <p>
+     * 只处理服务端玩家，且遵循 canEntityGrief（如禁止破坏的规则下不留雪）。
+     *
+     * @param player 服务端形变玩家
+     */
+    public static void leaveSnowTrail(ServerPlayer player) {
+        if (!MorphTraits.hasSnowTrails(MorphTraits.currentType(player))) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        if (!EventHooks.canEntityGrief(level, player)) {
+            return;
+        }
+        BlockState snow = Blocks.SNOW.defaultBlockState();
+        for (int i = 0; i < 4; i++) {
+            int x = Mth.floor(player.getX() + (i % 2 * 2 - 1) * 0.25F);
+            int y = Mth.floor(player.getY());
+            int z = Mth.floor(player.getZ() + (i / 2 * 2 - 1) * 0.25F);
+            BlockPos pos = new BlockPos(x, y, z);
+            if (level.getBlockState(pos).isAir() && snow.canSurvive(level, pos)) {
+                level.setBlockAndUpdate(pos, snow);
+                level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(player, snow));
+            }
+        }
     }
 
     /**
