@@ -1,6 +1,5 @@
 {
   "entity": "minecraft:creeper",
-  "name": "transformation.morph.creeper",
   "name_color": "#7CFC8A",
   "category": "monster",
   "xp_levels": 1,
