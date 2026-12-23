@@ -2,5 +2,14 @@
   "entity": "minecraft:guardian",
   "category": "monster",
   "xp_levels": 1,
+  "ability": {
+    "type": "guardian_beam",
+    "description": "transformation.ability.desc.guardian_beam",
+    "cooldown_ticks": 200,
+    "params": {
+      "duration_ticks": 60,
+      "damage_step": 4.0
+    }
+  },
   "water_breathing_link": true
 }

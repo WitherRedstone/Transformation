@@ -24,6 +24,8 @@ public final class MorphEnvironment {
 
     /**
      * 每服务端 tick 推进形变玩家的环境特性。
+     * <p>
+     * 只在存活且非旁观、已形变时执行，创造模式跳过燃烧与融化。
      *
      * @param player 服务端玩家
      */
@@ -50,8 +52,7 @@ public final class MorphEnvironment {
     /**
      * 处理白天阳光下的燃烧与头盔消耗。
      * <p>
-     * 满足燃烧条件时，头盔栏有物品就先按随机 0~1 点磨损头盔并抵消本次燃烧，
-     * 头盔损坏后清空该栏；没有头盔则点燃 8 秒。
+     * 满足条件时头盔先磨损并抵消燃烧，没有头盔则点燃 8 秒。
      *
      * @param player 服务端玩家
      * @param level  服务端世界
@@ -83,7 +84,7 @@ public final class MorphEnvironment {
      *
      * @param player 服务端玩家
      * @param level  服务端世界
-     * @return 应当燃烧返回 true
+     * @return 应当燃烧返回 true，否则返回 false
      */
     private static boolean isSunBurnTick(ServerPlayer player, ServerLevel level) {
         if (!level.isDay() || level.isClientSide) {
@@ -101,8 +102,7 @@ public final class MorphEnvironment {
     /**
      * 按生物的环境音间隔随机播放环境音。
      * <p>
-     * 每 tick 有千分之一概率触发，触发概率随等待时间累积，
-     * 触发后把累积值重置为该生物的环境音间隔，模拟原版生物环境音节奏。
+     * 概率随等待时间累积，触发后重置为该生物的环境音间隔。
      *
      * @param player 服务端玩家
      * @param level  服务端世界

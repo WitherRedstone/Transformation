@@ -84,6 +84,45 @@ public final class MODEntityTags {
     /** 形变后与村民/流浪商人交易更贵的流浪商人标签。 */
     public static final TagKey<EntityType<?>> WANDERER_MARKUP = tag("wanderer_markup");
 
+    /** 形变后可贴墙攀爬的蜘蛛类标签。 */
+    public static final TagKey<EntityType<?>> SPIDER_CLIMB = tag("spider_climb");
+
+    /** 形变后攻击生物必定附加 30 秒中毒的洞穴蜘蛛标签。 */
+    public static final TagKey<EntityType<?>> CAVE_SPIDER_POISON = tag("cave_spider_poison");
+
+    /** 形变后免疫除风弹以外弹射物直接伤害的旋风人标签。 */
+    public static final TagKey<EntityType<?>> BREEZE_PROJECTILE_IMMUNE = tag("breeze_projectile_immune");
+
+    /** 形变后攻击把目标抛飞 4 格高并击退 4 格、自带 60% 击退抗性的疣猪兽类标签。 */
+    public static final TagKey<EntityType<?>> HOGLIN_LAUNCH = tag("hoglin_launch");
+
+    /** 形变后攻击给目标施加 30 秒饥饿的尸壳标签。 */
+    public static final TagKey<EntityType<?>> HUSK_HUNGER = tag("husk_hunger");
+
+    /** 形变后攻击把目标击退 6 格的劫掠兽标签。 */
+    public static final TagKey<EntityType<?>> RAVAGER_KNOCKBACK = tag("ravager_knockback");
+
+    /** 形变后免疫弹射物直接伤害的潜影贝标签。 */
+    public static final TagKey<EntityType<?>> SHULKER_PROJECTILE_IMMUNE = tag("shulker_projectile_immune");
+
+    /** 形变后受伤有概率随机瞬移到附近的潜影贝标签。 */
+    public static final TagKey<EntityType<?>> SHULKER_TELEPORT_ON_HURT = tag("shulker_teleport_on_hurt");
+
+    /** 形变后夜晚移速提升 40% 的骷髅马标签。 */
+    public static final TagKey<EntityType<?>> NIGHT_SPEED_BOOST = tag("night_speed_boost");
+
+    /** 形变后攻击施加 10 秒 1 级凋零的凋零骷髅标签。 */
+    public static final TagKey<EntityType<?>> WITHER_SKELETON_WITHER = tag("wither_skeleton_wither");
+
+    /** 形变后飞行时破坏前方低硬度方块的末影龙标签。 */
+    public static final TagKey<EntityType<?>> ENDER_DRAGON_BREAK = tag("ender_dragon_break");
+
+    /** 形变后攻击施加 10 秒 2 级凋零的凋灵标签。 */
+    public static final TagKey<EntityType<?>> WITHER_WITHER = tag("wither_wither");
+
+    /** 形变后按原版凋灵飞行惯性移动且身体朝速度转向的标签。 */
+    public static final TagKey<EntityType<?>> WITHER_FLIGHT = tag("wither_flight");
+
     /** 详情界面显示“该生物拥有被动能力”的生物标签，新增形变只需加入该标签即可显示。 */
     public static final TagKey<EntityType<?>> HAS_PASSIVE = tag("has_passive");
 

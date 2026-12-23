@@ -23,16 +23,21 @@
     "client.ClientPacketListenerMixin",
     "client.FoxModelMixin",
     "client.GuiMixin",
+    "client.IllusionCullingMixin",
     "client.InventoryScreenMixin",
     "client.LivingEntityRendererMixin",
     "client.RenderTypeMixin",
     "client.TurtleModelMixin",
-    "accessor.client.AllayHoldingAccessor",
-    "accessor.client.BatModelAccessor",
-    "accessor.client.FoxModelAccessor",
-    "accessor.client.GoatHornAccessor",
-    "accessor.client.IronGolemAttackAccessor",
-    "accessor.client.LivingEntityRendererInvoker"
+    "accessor.client.entity.AllayHoldingAccessor",
+    "accessor.client.entity.BatModelAccessor",
+    "accessor.client.entity.FoxModelAccessor",
+    "accessor.client.entity.GoatHornAccessor",
+    "accessor.client.entity.GuardianAnimationAccessor",
+    "accessor.client.entity.GuardianBeamAccessor",
+    "accessor.client.entity.IllusionerIllusionAccessor",
+    "accessor.client.entity.IronGolemAttackAccessor",
+    "accessor.client.LivingEntityRendererInvoker",
+    "accessor.client.entity.WitherHeadAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

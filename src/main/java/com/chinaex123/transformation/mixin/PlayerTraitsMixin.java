@@ -19,8 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * 玩家形变后的音效注入。
  * <p>
- * 玩家类重写了受伤、死亡音效与脚步声，这里在玩家自己的实现上拦截：
- * 形变状态下改用形变生物的音效与脚步声逻辑，人类形态保持原版。
+ * 在玩家自己的实现上拦截受伤、死亡、落地与脚步声，形变时改用形变生物的音效，人类形态保持原版。
  */
 @Mixin(Player.class)
 public abstract class PlayerTraitsMixin {
@@ -28,7 +27,7 @@ public abstract class PlayerTraitsMixin {
     /**
      * 推进骆驼起身计时器，让起身动画结束前继续按卧姿锁定移动与碰撞箱。
      *
-     * @param ci 回调
+     * @param ci 注入回调
      */
     @Inject(method = "tick()V", at = @At("HEAD"))
     private void transformation$tickCamelRise(CallbackInfo ci) {
@@ -37,6 +36,12 @@ public abstract class PlayerTraitsMixin {
         }
     }
 
+    /**
+     * 形变后用形变生物的受伤音效替换玩家受伤音效。
+     *
+     * @param source 伤害来源
+     * @param cir    返回回调，有形变生物时写入对应音效
+     */
     @Inject(method = "getHurtSound", at = @At("HEAD"), cancellable = true)
     private void transformation$morphHurtSound(DamageSource source, CallbackInfoReturnable<SoundEvent> cir) {
         if ((Object) this instanceof Player player) {

@@ -15,16 +15,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * 村民与流浪商人形变影响交易价格。
  * <p>
- * 村民形变对所有交易降价 20%，流浪商人形变涨价 10%，对与村民和流浪商人的交易都生效。
- * 构造器里记下交易玩家，setOffers 时按形变给每条报价设置固定议价偏移。
+ * 村民形变降价 20%，流浪商人形变涨价 10%，通过议价偏移应用到每条报价。
  */
 @Mixin(MerchantMenu.class)
 public abstract class MerchantTradePriceMixin {
 
+    /** 当前交易界面的玩家，构造时记录。 */
     @Unique
     private Player transformation$trader;
 
-    /** 在构造时记录交易玩家。 */
+    /**
+     * 在构造时记录交易玩家。
+     *
+     * @param containerId 容器 id
+     * @param inventory   玩家物品栏
+     * @param merchant    交易对象
+     * @param ci          注入回调
+     */
     @Inject(method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/trading/Merchant;)V",
             at = @At("TAIL"))
     private void transformation$captureTrader(int containerId, Inventory inventory,
@@ -33,7 +40,12 @@ public abstract class MerchantTradePriceMixin {
         transformation$trader = inventory.player;
     }
 
-    /** 报价同步后按形变修改每条报价的议价偏移。 */
+    /**
+     * 报价同步后按形变修改每条报价的议价偏移。
+     *
+     * @param offers 交易报价列表
+     * @param ci     注入回调
+     */
     @Inject(method = "setOffers", at = @At("TAIL"))
     private void transformation$applyTradePrice(MerchantOffers offers, CallbackInfo ci) {
         Player player = transformation$trader;

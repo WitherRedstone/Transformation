@@ -13,9 +13,8 @@ import java.util.Set;
 /**
  * 客户端唱片机播放状态追踪。
  * <p>
- * 通过监听原版唱片机的开始与停止 level event 维护一份正在播放的坐标集合，
- * 供形变招式等逻辑判断附近是否有唱片机在播放。
- * 查询时会顺带校正失效记录，区块未加载的坐标则暂时保留。
+ * 监听原版唱片机的开始与停止 level event，维护正在播放的坐标集合；
+ * 查询时顺带校正失效记录，区块未加载的坐标暂时保留。
  */
 public final class JukeboxPlaybackTracker {
 
@@ -42,8 +41,7 @@ public final class JukeboxPlaybackTracker {
     /**
      * 判断指定中心附近是否有正在播放的唱片机。
      * <p>
-     * 遍历时顺带清理唱片已取出或方块被替换的记录，避免停止包丢失导致一直判定为播放；
-     * 区块未加载（方块为空气）的坐标先保留，等加载回来再判断。
+     * 遍历时清理唱片已取出或方块被替换的记录；区块未加载时先保留。
      *
      * @param level  客户端世界
      * @param center 中心坐标
@@ -56,10 +54,8 @@ public final class JukeboxPlaybackTracker {
             BlockPos pos = iterator.next();
             var state = level.getBlockState(pos);
             if (state.isAir()) {
-                // 区块没加载，先保留记录，等加载回来再判断
                 continue;
             }
-            // 唱片已取出或方块被换掉时清掉旧记录，避免停止包丢失导致一直跳
             if (!(state.getBlock() instanceof JukeboxBlock) || !state.getValue(JukeboxBlock.HAS_RECORD)) {
                 iterator.remove();
                 continue;
@@ -72,9 +68,7 @@ public final class JukeboxPlaybackTracker {
     }
 
     /**
-     * 清空所有播放记录。
-     * <p>
-     * 切换世界或退出时调用，避免旧世界的坐标残留。
+     * 清空所有播放记录，切换世界或退出时调用。
      */
     public static void clear() {
         PLAYING.clear();

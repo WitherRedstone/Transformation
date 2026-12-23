@@ -12,9 +12,6 @@ import java.util.*;
 /**
  * 挂在玩家身上的形变进度数据。
  * <p>
- * unlocked 保存已收录的形变 id，favorites 保存收藏的形变 id，
- * killCounts 保存每个形变对应生物的击杀计数，
- * currentMorph 保存当前正在使用的形变 id，为 null 表示人类形态。
  * 通过 MorphApi 读写，修改后必须触发同步。
  */
 public final class PlayerMorphData {
@@ -32,10 +29,10 @@ public final class PlayerMorphData {
     @Nullable
     private ResourceLocation currentMorph;
 
-    /** 技能下一次可用时间，单位为游戏刻；仅服务端运行期使用，不存档也不同步。 */
+    /** 技能下一次可用时间，单位为游戏刻，仅服务端运行期使用，不存档也不同步。 */
     private long abilityReadyAt;
 
-    /** 形变敌意结束时间，单位为游戏刻；玩家攻击生物后同类生物会重新主动攻击，不存档也不同步。 */
+    /** 形变敌意结束时间，单位为游戏刻，不存档也不同步。 */
     private long hostilityUntil;
 
     /** 形变环境音累积触发值，仅服务端运行期使用。 */
@@ -47,8 +44,8 @@ public final class PlayerMorphData {
     /**
      * 按存档或网络数据创建进度数据。
      *
-     * @param unlocked    已收录的形变 id 列表
-     * @param favorites   已收藏的形变 id 列表
+     * @param unlocked     已收录的形变 id 列表
+     * @param favorites    已收藏的形变 id 列表
      * @param currentMorph 当前形变 id，为空表示人类形态
      */
     public PlayerMorphData(List<ResourceLocation> unlocked, List<ResourceLocation> favorites, Optional<ResourceLocation> currentMorph) {
@@ -153,7 +150,7 @@ public final class PlayerMorphData {
      * 收录一个形变。
      *
      * @param morphId 形变 id
-     * @return 本次是新收录返回 true，之前已收录返回 false
+     * @return 本次是新收录返回 true，否则返回 false
      */
     public boolean unlock(ResourceLocation morphId) {
         return this.unlocked.add(morphId);
@@ -238,7 +235,7 @@ public final class PlayerMorphData {
         this.ambientSoundChance = chance;
     }
 
-    /** 用于存档与数据包读写的编解码器，各字段均有缺省值，老存档缺少击杀计数时读为空映射。 */
+    /** 存档与数据包读写用的编解码器，各字段均有缺省值。 */
     public static final Codec<PlayerMorphData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ResourceLocation.CODEC.listOf().optionalFieldOf("unlocked", List.of()).forGetter(data -> List.copyOf(data.unlocked)),
             ResourceLocation.CODEC.listOf().optionalFieldOf("favorites", List.of()).forGetter(data -> List.copyOf(data.favorites)),
@@ -247,7 +244,7 @@ public final class PlayerMorphData {
                     .optionalFieldOf("kill_counts", Map.of()).forGetter(data -> Map.copyOf(data.killCounts))
     ).apply(instance, PlayerMorphData::new));
 
-    /** 服务端与客户端之间的网络同步编解码器，依次写入收录、收藏与当前形态。 */
+    /** 服务端与客户端之间的网络同步编解码器。 */
     public static final StreamCodec<RegistryFriendlyByteBuf, PlayerMorphData> STREAM_CODEC = new StreamCodec<>() {
         /**
          * 从网络缓冲区读取进度数据。

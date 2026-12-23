@@ -2,5 +2,14 @@
   "entity": "minecraft:elder_guardian",
   "category": "monster",
   "xp_levels": 1,
+  "ability": {
+    "type": "elder_guardian_beam",
+    "description": "transformation.ability.desc.elder_guardian_beam",
+    "cooldown_ticks": 200,
+    "params": {
+      "duration_ticks": 100,
+      "damage_step": 5.0
+    }
+  },
   "water_breathing_link": true
 }

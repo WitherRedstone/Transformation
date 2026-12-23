@@ -1,5 +1,14 @@
 {
   "entity": "minecraft:illusioner",
   "category": "monster",
-  "xp_levels": 1
+  "xp_levels": 1,
+  "ability": {
+    "type": "illusioner_clones",
+    "description": "transformation.ability.desc.illusioner_clones",
+    "cooldown_ticks": 400,
+    "params": {
+      "count": 4,
+      "duration_ticks": 200
+    }
+  }
 }

@@ -2,7 +2,7 @@ package com.chinaex123.transformation.config;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-public final class MorphConfig {
+public final class ModCommonConfig {
     public static final ModConfigSpec SPEC;
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 

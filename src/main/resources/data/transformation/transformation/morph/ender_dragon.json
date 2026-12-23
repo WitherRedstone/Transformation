@@ -1,5 +1,10 @@
 {
   "entity": "minecraft:ender_dragon",
   "category": "boss",
-  "xp_levels": 1
+  "xp_levels": 1,
+  "ability": {
+    "type": "dragon_fireball",
+    "description": "transformation.ability.desc.dragon_fireball",
+    "cooldown_ticks": 200
+  }
 }

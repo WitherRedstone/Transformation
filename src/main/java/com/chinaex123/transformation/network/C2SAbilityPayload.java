@@ -30,13 +30,14 @@ public record C2SAbilityPayload() implements CustomPacketPayload {
 
         /**
          * 把技能请求包写入网络缓冲区。
+         * <p>
+         * 包内无字段，无需写入数据。
          *
          * @param buf     网络缓冲区
          * @param payload 待编码的技能请求包
          */
         @Override
         public void encode(RegistryFriendlyByteBuf buf, C2SAbilityPayload payload) {
-            // 无字段需要写入
         }
     };
 

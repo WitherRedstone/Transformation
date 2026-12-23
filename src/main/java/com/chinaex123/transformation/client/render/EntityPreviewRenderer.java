@@ -15,35 +15,36 @@ import org.joml.Vector3f;
 /**
  * 界面内实体预览渲染工具，用于绘制卡片里的生物模型。
  * <p>
- * 思路参考原版背包界面的实体预览，在 GUI 姿态栈里居中缩放并渲染假实体。
- * 在此基础上做了按包围盒自适应缩放、模型朝向跟随鼠标且幅度按体型自适应，
- * 并支持裁剪区域与异常保护。
+ * 参考原版背包界面的实体预览，在 GUI 姿态栈中居中缩放渲染假实体，
+ * 并按包围盒自适应缩放、按体型限制转体幅度，同时支持裁剪与异常保护。
  */
 public final class EntityPreviewRenderer {
 
-    /** 卡片预览里模型最宽处因转头产生的水平位移上限，单位为像素，用来按体型反推最大转角。 */
+    /** 转头时模型最宽处的水平位移上限，单位像素，用于按体型反推最大转角。 */
     private static final float SWING_PIXELS = 6.0F;
 
-    /** 最大左右转体角度的上下限，单位为度，窄高体型可到上限，宽长体型按位移上限压到更小角度。 */
+    /** 最大左右转角下限，单位度。 */
     private static final float MIN_YAW_DEG = 15.0F;
+    /** 最大左右转角上限，单位度。 */
     private static final float MAX_YAW_DEG = 60.0F;
 
-    /** 最大上下俯仰角度，单位为度，预览区统一按高度适配，小幅俯仰即可。 */
+    /** 最大上下俯仰角度，单位度。 */
     private static final float MAX_PITCH_DEG = 20.0F;
 
-    /** 鼠标从预览中心偏移多少像素达到满幅度转体，约半个卡片宽。 */
+    /** 鼠标横向偏移达到满幅度转体的像素数。 */
     private static final float MOUSE_FULL_OFFSET_X = 26.0F;
 
-    /** 鼠标从预览中心偏移多少像素达到满幅度俯仰，约半个预览区高。 */
+    /** 鼠标纵向偏移达到满幅度俯仰的像素数。 */
     private static final float MOUSE_FULL_OFFSET_Y = 16.0F;
 
+    /** 禁止实例化。 */
     private EntityPreviewRenderer() {
     }
 
     /**
      * 把实体渲染进指定矩形区域，模型朝向跟随鼠标。
      * <p>
-     * 自身会开关裁剪并在 finally 中恢复实体朝向与渲染状态，不影响外部绘制。
+     * 自身开关裁剪，并在 finally 中恢复实体朝向与渲染状态。
      *
      * @param graphics 绘制上下文
      * @param entity   预览用生物实体
@@ -86,8 +87,8 @@ public final class EntityPreviewRenderer {
     /**
      * 按生物体型计算卡片里的最大左右转角。
      * <p>
-     * 让模型最宽处因转头在卡片内的横向移动不超过指定像素数。
-     * 半宽越宽的体型转角越小，如蜘蛛、马、劫掠兽，窄高体型可转到上限，如人形、鸡、羊。
+     * 让模型最宽处因转头在卡片内的横向移动不超过指定像素数；
+     * 宽长体型转角更小，窄高体型可到上限。
      *
      * @param entity         预览用生物实体，取其包围盒宽度
      * @param pixelsPerBlock 缩放比例，单位为像素每方块
@@ -106,7 +107,7 @@ public final class EntityPreviewRenderer {
      * @param entity    预览用生物实体，取其包围盒宽高
      * @param boxWidth  区域宽度，单位像素
      * @param boxHeight 区域高度，单位像素
-     * @return 缩放比例，单位为像素每方块，并限制在 1 到 40 之间
+     * @return 缩放比例，单位为像素每方块，限制在 1 到 40 之间
      */
     private static float fitScale(LivingEntity entity, float boxWidth, float boxHeight) {
         float height = Math.max(entity.getBbHeight(), 0.45F);
@@ -118,8 +119,7 @@ public final class EntityPreviewRenderer {
     /**
      * 实际执行实体渲染。
      * <p>
-     * 先备份实体的身体与头颈朝向并按鼠标结果改写，再在裁剪区域内居中缩放渲染；
-     * 渲染异常时只记日志跳过该实体，finally 中恢复实体朝向、光照、阴影与姿态栈。
+     * 先备份并改写实体朝向，再在裁剪区内居中缩放渲染；异常时记日志跳过，finally 恢复朝向与渲染状态。
      *
      * @param graphics 绘制上下文
      * @param entity   预览用生物实体

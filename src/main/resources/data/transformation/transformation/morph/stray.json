@@ -1,5 +1,10 @@
 {
   "entity": "minecraft:stray",
   "category": "monster",
-  "xp_levels": 1
+  "xp_levels": 1,
+  "ability": {
+    "type": "shoot_arrow",
+    "description": "transformation.ability.desc.shoot_arrow",
+    "cooldown_ticks": 20
+  }
 }

@@ -2,5 +2,10 @@
   "entity": "minecraft:wither",
   "name_color": "#B0B0B0",
   "category": "boss",
-  "xp_levels": 1
+  "xp_levels": 1,
+  "ability": {
+    "type": "wither_skull",
+    "description": "transformation.ability.desc.wither_skull",
+    "cooldown_ticks": 40
+  }
 }

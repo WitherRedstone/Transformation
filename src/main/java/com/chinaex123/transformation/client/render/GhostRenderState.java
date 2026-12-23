@@ -3,14 +3,15 @@ package com.chinaex123.transformation.client.render;
 /**
  * 幽灵渲染状态。
  * <p>
- * 渲染半透明飘魂期间置为激活，RenderTypeMixin 会把不透明实体渲染类型切换为半透明版本，
- * 再配合着色器颜色调低整体透明度。平时保持未激活，不影响正常渲染。
+ * 渲染半透明飘魂期间置为激活，RenderTypeMixin 会把不透明实体渲染类型切换为半透明版本；
+ * 平时保持未激活，不影响正常渲染。
  */
 public final class GhostRenderState {
 
     /** 当前透明度，1.0 表示正常不透明，由 begin / end 成对修改。 */
     private static float alpha = 1.0F;
 
+    /** 禁止实例化。 */
     private GhostRenderState() {
     }
 
@@ -26,7 +27,7 @@ public final class GhostRenderState {
     /**
      * 退出幽灵渲染状态，恢复完全不透明。
      * <p>
-     * 应与 begin 成对调用，避免后续渲染继续套用半透明。
+     * 应与 begin 成对调用。
      */
     public static void end() {
         alpha = 1.0F;

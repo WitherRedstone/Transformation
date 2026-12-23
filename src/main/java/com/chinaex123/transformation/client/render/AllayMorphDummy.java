@@ -9,13 +9,23 @@ import net.minecraft.world.level.Level;
  */
 public final class AllayMorphDummy extends Allay {
 
-    /** 客户端本地跳舞状态，由 PlayerMorphDummies 按附近唱片机的播放状态设置。 */
+    /** 客户端本地跳舞状态，用于跟随附近唱片机播放。 */
     private boolean clientDancing;
 
+    /**
+     * 创建悦灵假实体。
+     *
+     * @param level 假实体所在世界
+     */
     public AllayMorphDummy(Level level) {
         super(EntityType.ALLAY, level);
     }
 
+    /**
+     * 判断悦灵是否正在跳舞。
+     *
+     * @return 本地或原版跳舞状态成立时返回 true，否则返回 false
+     */
     @Override
     public boolean isDancing() {
         return this.clientDancing || super.isDancing();

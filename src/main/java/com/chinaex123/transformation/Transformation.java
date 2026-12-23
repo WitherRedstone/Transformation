@@ -2,7 +2,7 @@ package com.chinaex123.transformation;
 
 import com.chinaex123.transformation.api.MorphDefinition;
 import com.chinaex123.transformation.api.MorphRegistry;
-import com.chinaex123.transformation.config.MorphConfig;
+import com.chinaex123.transformation.config.ModCommonConfig;
 import com.chinaex123.transformation.data.MODBlockTagsProvider;
 import com.chinaex123.transformation.data.MODEntityTagsProvider;
 import com.chinaex123.transformation.event.MorphEvents;
@@ -25,7 +25,7 @@ public class Transformation {
 
     public Transformation(IEventBus modEventBus, ModContainer modContainer) {
         MorphAttachments.register(modEventBus);
-        modContainer.registerConfig(ModConfig.Type.SERVER, MorphConfig.SPEC);
+        modContainer.registerConfig(ModConfig.Type.SERVER, ModCommonConfig.SPEC);
         modEventBus.addListener((DataPackRegistryEvent.NewRegistry event) ->
                 event.dataPackRegistry(MorphRegistry.KEY, MorphDefinition.CODEC, MorphDefinition.CODEC));
         modEventBus.addListener(MorphNetwork::register);

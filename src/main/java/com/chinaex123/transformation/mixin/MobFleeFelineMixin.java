@@ -17,6 +17,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin({Creeper.class, Phantom.class})
 public abstract class MobFleeFelineMixin extends Mob {
 
+    /**
+     * 供 Mixin 继承 Mob 的构造器。
+     *
+     * @param entityType 生物实体类型
+     * @param level      所在世界
+     */
     private MobFleeFelineMixin(EntityType<? extends Mob> entityType, Level level) {
         super(entityType, level);
     }
@@ -24,7 +30,7 @@ public abstract class MobFleeFelineMixin extends Mob {
     /**
      * 在生物注册完原版目标后追加猫科避让。
      *
-     * @param ci 回调
+     * @param ci 注入回调
      */
     @Inject(method = "registerGoals", at = @At("TAIL"))
     private void transformation$addFelineAvoidGoal(CallbackInfo ci) {

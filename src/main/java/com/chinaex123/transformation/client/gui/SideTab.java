@@ -6,22 +6,20 @@ import net.minecraft.network.chat.Component;
 /**
  * 界面左侧的分类按钮。
  * <p>
- * 收藏分类只在形变页显示，图鉴页切换到收藏时会自动回退到生物分类。
+ * 收藏分类只在形变页显示，图鉴页切到收藏时回退到生物分类。
  */
 public enum SideTab {
 
-    /** 生物分类，只匹配形变分类为 ANIMAL 的条目。 */
+    /** 生物分类，匹配 ANIMAL。 */
     ANIMAL("transformation.side.animal"),
-
-    /** 怪物分类，只匹配形变分类为 MONSTER 的条目。 */
+    /** 怪物分类，匹配 MONSTER。 */
     MONSTER("transformation.side.monster"),
-
-    /** Boss 分类，只匹配形变分类为 BOSS 的条目。 */
+    /** Boss 分类，匹配 BOSS。 */
     BOSS("transformation.side.boss"),
-
-    /** 收藏分类，只在形变页可用，由界面单独按收藏标记过滤。 */
+    /** 收藏分类，只在形变页可用，按收藏标记过滤。 */
     FAVORITES("transformation.side.favorites");
 
+    /** 分类按钮显示名对应的翻译键。 */
     private final String translationKey;
 
     /**
@@ -45,7 +43,7 @@ public enum SideTab {
     /**
      * 判断某个形变分类是否属于当前按钮。
      * <p>
-     * 收藏分类不参与此匹配，它的过滤由界面按收藏标记单独处理。
+     * 收藏分类不参与匹配，由界面按收藏标记单独过滤。
      *
      * @param category 待判断的形变分类
      * @return 当前按钮为生物、怪物或 Boss 且分类相同时返回 true，否则返回 false

@@ -112,8 +112,7 @@ public sealed interface MorphCost permits MorphCost.XpLevels, MorphCost.XpPoints
         /**
          * 扣除对应的经验值点数。
          * <p>
-         * 按「等级总经验 + 当前等级进度」计算剩余总经验，反推新的等级与进度后写回并让服务端同步，
-         * 不依赖可能失准的 totalExperience 字段，也能正确跨等级扣减。
+         * 按总经验反推新的等级与进度后写回并同步，不依赖可能失准的 totalExperience 字段。
          *
          * @param player 服务端玩家
          */
@@ -138,7 +137,6 @@ public sealed interface MorphCost permits MorphCost.XpLevels, MorphCost.XpPoints
             long inLevel = Math.max(0L, remaining - MorphCost.totalXpForLevel(newLevel));
             float newProgress = needed <= 0 ? 0.0F : Math.min(0.99999994F, (float) inLevel / (float) needed);
             if (player instanceof ServerPlayer serverPlayer) {
-                // 标记经验不同步，下一 tick 服务端把新的等级与进度发给客户端
                 serverPlayer.setExperienceLevels(newLevel);
             }
             player.experienceLevel = newLevel;
@@ -194,8 +192,7 @@ public sealed interface MorphCost permits MorphCost.XpLevels, MorphCost.XpPoints
     /**
      * 按等级与当前进度计算玩家当前总经验值。
      * <p>
-     * 不直接读取 totalExperience 字段：/xp set levels、按等级扣费等操作不会维护该字段，
-     * 会出现等级很高但字段偏低的情况；按等级曲线加当前进度计算的结果与经验条显示一致。
+     * 不直接读取 totalExperience 字段，按等级曲线加当前进度计算，与经验条显示一致。
      *
      * @param player 玩家实例
      * @return 当前持有的总经验值
@@ -222,8 +219,7 @@ public sealed interface MorphCost permits MorphCost.XpLevels, MorphCost.XpPoints
         /**
          * 物品字段的简写字符串编解码器。
          * <p>
-         * 支持直接写物品 id、标签（以 # 开头），或原版 Ingredient 写法，
-         * 包括数组、item 对象与 tag 对象。
+         * 支持物品 id、标签（以 # 开头）与原版 Ingredient 写法。
          */
         private static final Codec<Ingredient> ITEM_STRING = Codec.STRING.comapFlatMap(ItemCost::parseItemString, ItemCost::formatItemString);
 

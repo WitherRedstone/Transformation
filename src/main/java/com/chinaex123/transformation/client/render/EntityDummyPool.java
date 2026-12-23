@@ -1,6 +1,7 @@
 package com.chinaex123.transformation.client.render;
 
 import com.chinaex123.transformation.Transformation;
+import com.chinaex123.transformation.api.MorphAttributeObservations;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -14,9 +15,9 @@ import java.util.Map;
 /**
  * 客户端预览实体工具。
  * <p>
- * get 按实体类型与变体数据缓存一个共享假实体，供界面卡片预览与分类探测使用；
- * create 每次新建独立假实体，供随玩家移动的形态渲染与魂魄特效使用，各自持有动画状态。
- * 假实体只存在于客户端内存，不会加入世界，切换世界或维度时缓存自动清空。
+ * get 按实体类型与变体缓存共享假实体，供界面卡片预览与分类探测使用；
+ * create 每次新建独立假实体，供形态渲染与魂魄特效使用。
+ * 假实体只存在于客户端内存，不加入世界，切换世界时清空缓存。
  */
 public final class EntityDummyPool {
 
@@ -35,6 +36,7 @@ public final class EntityDummyPool {
     /** 缓存对应的世界实例，引用变化说明切换了世界或维度。 */
     private static Level cachedLevel;
 
+    /** 禁止实例化。 */
     private EntityDummyPool() {
     }
 
@@ -53,8 +55,7 @@ public final class EntityDummyPool {
     /**
      * 获取或创建带变体的共享预览假实体。
      * <p>
-     * 世界实例变化时先清空缓存，避免旧世界的实体残留；
-     * 新建的假实体先套用变体 NBT，再按站在地上处理，保证各生物播放陆地待机姿态。
+     * 世界实例变化时先清空缓存；新建假实体套用变体 NBT 并按站在地上处理，以播放陆地待机姿态。
      *
      * @param type    要预览的实体类型
      * @param variant 变体 NBT，基础形态传 null
@@ -95,8 +96,7 @@ public final class EntityDummyPool {
     /**
      * 新建一个带变体的独立假实体。
      * <p>
-     * 创建失败或实体类型不是生物时记日志并返回 null，不加入缓存。
-     * 变体 NBT 套用失败时保留基础形态实体并记一条警告，不影响渲染流程。
+     * 创建失败或非生物类型记日志并返回 null；变体 NBT 套用失败时保留基础形态并记警告。
      *
      * @param type    要创建的实体类型
      * @param variant 变体 NBT，基础形态传 null
@@ -131,5 +131,6 @@ public final class EntityDummyPool {
     public static void clear() {
         CACHE.clear();
         cachedLevel = null;
+        MorphAttributeObservations.clear();
     }
 }

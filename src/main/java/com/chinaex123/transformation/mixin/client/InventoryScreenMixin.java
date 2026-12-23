@@ -12,10 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * 物品栏玩家预览替换。
  * <p>
- * 玩家形变后，原版物品栏与创造模式物品栏里的玩家模型预览改为渲染形变后的生物。
- * 两者都调用 InventoryScreen.renderEntityInInventoryFollowsMouse，
- * 这里在方法头拦截本地玩家的那次调用，换成假实体并按自身包围盒缩放，
- * 再走原版渲染流程，保留鼠标跟随转头。
+ * 形变后把物品栏里的玩家模型预览换成形变生物模型，按自身包围盒缩放并保留鼠标跟随转头。
  */
 @Mixin(InventoryScreen.class)
 public abstract class InventoryScreenMixin {
@@ -23,7 +20,7 @@ public abstract class InventoryScreenMixin {
     /**
      * 在物品栏预览渲染前尝试替换为形变生物模型。
      * <p>
-     * 接管成功时取消原版渲染，否则不干预，交回原版绘制本地玩家模型。
+     * 接管成功时取消原版渲染，否则交回原版绘制本地玩家模型。
      *
      * @param graphics 绘制上下文
      * @param x1       预览区域左上角 X 坐标

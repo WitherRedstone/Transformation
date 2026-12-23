@@ -21,11 +21,11 @@ public abstract class SweetBerryBushBlockMixin {
     /**
      * 玩家形变为狐狸时直接跳过甜浆果丛的 entityInside 处理。
      *
-     * @param state 方块状态
-     * @param level 世界
-     * @param pos   方块坐标
+     * @param state  方块状态
+     * @param level  世界
+     * @param pos    方块坐标
      * @param entity 进入方块的实体
-     * @param ci    注入回调
+     * @param ci     注入回调
      */
     @Inject(method = "entityInside", at = @At("HEAD"), cancellable = true)
     private void transformation$ignoreFox(BlockState state, Level level, BlockPos pos, Entity entity, CallbackInfo ci) {

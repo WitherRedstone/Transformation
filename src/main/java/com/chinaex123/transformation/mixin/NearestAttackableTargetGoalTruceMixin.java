@@ -15,8 +15,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 /**
  * 同类生物索敌忽略形变玩家。
  * <p>
- * 替换最近玩家搜索：跳过形变成同类生物且未处于敌意状态的玩家，
- * 继续在其余玩家中取最近的一个，不会因为最近玩家被忽略而漏掉更远的普通玩家。
+ * 替换最近玩家搜索，跳过免战形变玩家后继续在其余玩家中取最近的一个。
  */
 @Mixin(NearestAttackableTargetGoal.class)
 public abstract class NearestAttackableTargetGoalTruceMixin {

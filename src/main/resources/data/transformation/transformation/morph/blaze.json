@@ -5,6 +5,12 @@
   "ability": {
     "type": "blaze_fireball",
     "description": "transformation.ability.desc.blaze_fireball",
-    "cooldown_ticks": 30
+    "cooldown_ticks": 180,
+    "params": {
+      "min_count": 3,
+      "max_count": 5,
+      "charge_ticks": 60,
+      "fire_interval_ticks": 6
+    }
   }
 }

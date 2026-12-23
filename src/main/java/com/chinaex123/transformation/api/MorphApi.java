@@ -3,7 +3,7 @@ package com.chinaex123.transformation.api;
 import com.chinaex123.transformation.Transformation;
 import com.chinaex123.transformation.api.ability.MorphAbilities;
 import com.chinaex123.transformation.api.ability.MorphAbility;
-import com.chinaex123.transformation.config.MorphConfig;
+import com.chinaex123.transformation.config.ModCommonConfig;
 import com.chinaex123.transformation.data.PlayerMorphData;
 import com.chinaex123.transformation.init.MorphAttachments;
 import net.minecraft.ChatFormatting;
@@ -28,6 +28,7 @@ import java.util.*;
  * <p>
  * 统一对外提供形变定义的查询、玩家形变进度的读取、收录解锁、收藏切换、
  * 形变与取消形变、代价判定以及属性刷新。
+ * 通过玩家附件与形变注册表统一读写，并结合数据缺失、定义失效、未收录与代价不足等边界情况决定操作结果。
  * 修改数据的操作一律在服务端调用并传入服务端玩家，只读查询方法客户端与服务端通用。
  */
 public final class MorphApi {
@@ -41,7 +42,8 @@ public final class MorphApi {
     /**
      * 标记玩家进入形变敌意状态。
      * <p>
-     * 玩家主动攻击生物后调用，持续 15 秒；期间同类生物不再无视该玩家。
+     * 玩家主动攻击生物后调用，按当前游戏时间加上 HOSTILITY_DURATION 写入敌意截止时间，
+     * 持续 15 秒；期间同类生物不再无视该玩家。
      *
      * @param player 玩家实例
      */
@@ -52,9 +54,11 @@ public final class MorphApi {
 
     /**
      * 判断玩家是否仍处于形变敌意状态。
+     * <p>
+     * 比较记录的敌意截止时间与当前游戏时间，未到截止时间时返回 true。
      *
      * @param player 玩家实例
-     * @return 敌意未结束返回 true
+     * @return 敌意未结束返回 true，否则返回 false
      */
     public static boolean isHostile(Player player) {
         Level level = player.level();
@@ -83,7 +87,7 @@ public final class MorphApi {
      * @return 已收录返回 true，未收录返回 false
      */
     public static boolean isUnlocked(Player player, ResourceLocation morphId) {
-        return !MorphConfig.REQUIRE_KILL_TO_UNLOCK.get() || data(player).isUnlocked(morphId);
+        return !ModCommonConfig.REQUIRE_KILL_TO_UNLOCK.get() || data(player).isUnlocked(morphId);
     }
 
     /**
@@ -125,6 +129,8 @@ public final class MorphApi {
 
     /**
      * 按 id 查询形变定义。
+     * <p>
+     * 直接转交 MorphRegistry 查询，服务端可直接把世界实例作为注册表访问器传入。
      *
      * @param access  注册表访问器，服务端可直接传世界实例
      * @param morphId 形变 id
@@ -148,6 +154,8 @@ public final class MorphApi {
 
     /**
      * 查询某种实体类型对应的形变 id。
+     * <p>
+     * 转交 MorphRegistry 按实体类型查找基础形变定义，不考虑实体变体状态。
      *
      * @param access 注册表访问器
      * @param type   实体类型
@@ -192,7 +200,7 @@ public final class MorphApi {
      * @return 需要结算代价返回 true，否则返回 false
      */
     public static boolean costsApplyTo(Player player) {
-        return MorphConfig.ENABLE_COSTS.get() && !player.isCreative();
+        return ModCommonConfig.ENABLE_COSTS.get() && !player.isCreative();
     }
 
     /**
@@ -270,7 +278,8 @@ public final class MorphApi {
     /**
      * 临时创建一个实体实例，用于分类判定与界面预览。
      * <p>
-     * 实体不会被加入世界，调用方用完丢弃即可，客户端与服务端均可调用。
+     * 实体不会被加入世界，调用方用完丢弃即可，客户端与服务端均可调用；
+     * 类型无法创建或创建过程抛出异常时记一条警告并返回 null。
      *
      * @param type  要创建的实体类型
      * @param level 用于创建实体的世界实例
@@ -325,6 +334,8 @@ public final class MorphApi {
 
     /**
      * 读取某个形变对应生物的击杀计数。
+     * <p>
+     * 直接读取玩家进度数据里按形变 id 累计的次数，客户端与服务端通用。
      *
      * @param player  玩家实例，客户端与服务端通用
      * @param morphId 形变 id
@@ -337,7 +348,7 @@ public final class MorphApi {
     /**
      * 切换某个形变的收藏状态。
      * <p>
-     * 只有定义存在且已收录的形变才能收藏，条件不满足时不做任何改动。
+     * 只有定义存在且已收录的形变才能收藏，条件不满足时不做任何改动；
      * 切换结果会同步到客户端。
      *
      * @param player  服务端玩家
@@ -411,7 +422,8 @@ public final class MorphApi {
         data.setAmbientSoundChance(0);
         MorphAbilities.resetGoatState(player);
         sync(player);
-        MorphAttributes.applyForMorph(player, definition.entityType(), definition.attributes());
+        MorphAttributes.applyForMorph(player, definition.entityType(), definition.variant().orElse(null),
+                definition.attributes());
         syncAirSupply(player);
         player.refreshDimensions();
         player.displayClientMessage(Component.translatable("transformation.message.transformed",
@@ -465,7 +477,8 @@ public final class MorphApi {
                 player.refreshDimensions();
                 return;
             }
-            MorphAttributes.applyForMorph(player, definition.entityType(), definition.attributes());
+            MorphAttributes.applyForMorph(player, definition.entityType(), definition.variant().orElse(null),
+                    definition.attributes());
             syncAirSupply(player);
             player.refreshDimensions();
         } else {
@@ -536,6 +549,8 @@ public final class MorphApi {
 
     /**
      * 向玩家发送红色失败提示，仅在动作栏显示。
+     * <p>
+     * 先复制提示文本再套用红色样式，避免改动传入的原始组件。
      *
      * @param player  服务端玩家
      * @param message 提示文本
@@ -546,6 +561,8 @@ public final class MorphApi {
 
     /**
      * 获取便于外部遍历的只读索引。
+     * <p>
+     * 直接转交 MorphRegistry 返回实体类型到形变 id 的映射，无数据时为空映射。
      *
      * @param access 注册表访问器
      * @return 实体类型到形变 id 的映射，无数据时为空映射

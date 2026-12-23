@@ -14,8 +14,7 @@ import net.minecraft.world.entity.player.Player;
 /**
  * 原版物品栏与创造模式物品栏里的玩家模型预览。
  * <p>
- * 形变状态下改为渲染形变后的生物假实体，跟随鼠标转头，并按生物体型自适应缩放，
- * 避免大体型生物撑出预览框、小体型缩成一点。
+ * 形变时改为渲染形变后的生物假实体，跟随鼠标转头并按体型自适应缩放。
  */
 public final class MorphInventoryPreview {
 
@@ -25,8 +24,7 @@ public final class MorphInventoryPreview {
     /**
      * 尝试接管一次玩家预览渲染。
      * <p>
-     * 仅替换本地玩家自己的预览，马匹与盔甲架等其他预览不动；
-     * 不在形变状态、定义失效或假实体创建失败时交回原版渲染。
+     * 仅替换本地玩家自己的预览，其他预览不动；不在形变状态或假实体创建失败时交回原版。
      *
      * @param graphics     绘制上下文
      * @param x1           预览区域左上角 X 坐标
@@ -38,7 +36,7 @@ public final class MorphInventoryPreview {
      * @param mouseX       当前鼠标 X 坐标
      * @param mouseY       当前鼠标 Y 坐标
      * @param entity       原版准备渲染的实体
-     * @return 已接管并渲染返回 true，调用方应取消原版渲染；不在形变状态返回 false，交回原版
+     * @return 已接管并渲染返回 true，否则返回 false
      */
     public static boolean tryRender(GuiGraphics graphics, int x1, int y1, int x2, int y2, int vanillaScale,
                                     float yOffset, float mouseX, float mouseY, LivingEntity entity) {
@@ -83,8 +81,7 @@ public final class MorphInventoryPreview {
     /**
      * 按预览框与生物包围盒计算缩放。
      * <p>
-     * 让不同体型的生物都大致占满预览框，缩放限制在 4 到 56 像素每格之间，
-     * 下限保证巨人这类 12 格高的生物在小预览框里也能完整放下。
+     * 让不同体型的生物大致占满预览框，缩放限制在 4 到 56 像素每格，下限保证 12 格高的巨人也放得下。
      *
      * @param dummy     形变后的假实体，取其包围盒宽高
      * @param boxWidth  预览框宽度，单位像素
@@ -95,7 +92,6 @@ public final class MorphInventoryPreview {
         float height = Math.max(dummy.getBbHeight(), 0.45F);
         float width = Math.max(dummy.getBbWidth(), 0.45F);
         float fit = Math.min((boxHeight * 0.86F) / height, (boxWidth * 0.92F) / width);
-        // 下限为 4 像素每格，巨人 12 格高，在物品栏小预览框里也能完整放下
         return Mth.clamp(Math.round(fit), 4, 56);
     }
 }

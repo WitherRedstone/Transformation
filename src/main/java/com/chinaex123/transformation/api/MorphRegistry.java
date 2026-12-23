@@ -16,12 +16,11 @@ import java.util.*;
 /**
  * 形变定义的注册表访问层。
  * <p>
- * 形变定义注册在数据包注册表 transformation:morph 下，JSON 放在
- * data/<命名空间>/transformation/morph/<名称>.json，由原版与 NeoForge 自动同步到客户端。
+ * 统一封装形变定义的查询、排序与实体类型索引，客户端与服务端共用。
  */
 public final class MorphRegistry {
 
-    /** 注册表键，对应数据包目录 data/<命名空间>/transformation/morph/。 */
+    /** 形变定义注册表的资源键。 */
     public static final ResourceKey<Registry<MorphDefinition>> KEY =
             ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(Transformation.MODID, "morph"));
 
@@ -101,8 +100,7 @@ public final class MorphRegistry {
     /**
      * 建立实体类型到形变 id 的索引。
      * <p>
-     * 同一实体类型被多个定义指向时取 id 字典序最小的那个，
-     * 引用不存在实体类型的定义会被跳过并打一条警告。
+     * 同一实体类型取 id 字典序最小的定义，引用不存在实体类型的定义跳过并记警告。
      *
      * @param access 注册表访问器
      * @return 实体类型到形变 id 的映射，注册表不存在时为空映射
@@ -123,8 +121,7 @@ public final class MorphRegistry {
     /**
      * 查询某种实体类型对应的基础形变 id。
      * <p>
-     * 优先返回没有配置 variant 的基础定义，没有基础定义时回退到该类型 id 最小的定义；
-     * 没有定义时返回空。需要按实体实际状态区分变体时用接收实体的重载。
+     * 优先返回没有配置 variant 的基础定义，否则回退到该类型 id 最小的定义。
      *
      * @param access 注册表访问器
      * @param type   实体类型
@@ -151,9 +148,7 @@ public final class MorphRegistry {
     /**
      * 按实体实际状态查询对应的形变 id。
      * <p>
-     * 保存实体 NBT 后，在该实体类型的所有定义里挑选变体条件命中的定义：
-     * 优先条件键最多的变体，其次取 id 字典序较小的；没有命中变体时回退到基础定义。
-     * 击杀收录闪电苦力怕这类特殊形态时走这里，普通形态不会误匹配到变体。
+     * 保存实体 NBT 后挑选条件命中的变体，优先条件键最多者，其次 id 字典序较小者，没有命中时回退基础定义。
      *
      * @param access 注册表访问器
      * @param entity 死亡实体

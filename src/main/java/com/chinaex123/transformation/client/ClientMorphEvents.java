@@ -5,12 +5,11 @@ import com.chinaex123.transformation.api.MorphDefinition;
 import com.chinaex123.transformation.api.MorphSounds;
 import com.chinaex123.transformation.api.MorphTraits;
 import com.chinaex123.transformation.client.gui.MorphScreen;
-import com.chinaex123.transformation.client.render.MorphFirstPersonArm;
-import com.chinaex123.transformation.client.render.PlayerMorphDummies;
-import com.chinaex123.transformation.mixin.accessor.client.GoatHornAccessor;
-import com.chinaex123.transformation.client.render.SoulGhostManager;
+import com.chinaex123.transformation.client.render.*;
 import com.chinaex123.transformation.mixin.accessor.EntityWaterAccessor;
-import com.chinaex123.transformation.mixin.accessor.client.IronGolemAttackAccessor;
+import com.chinaex123.transformation.mixin.accessor.client.entity.GoatHornAccessor;
+import com.chinaex123.transformation.mixin.accessor.client.entity.GuardianBeamAccessor;
+import com.chinaex123.transformation.mixin.accessor.client.entity.IronGolemAttackAccessor;
 import com.chinaex123.transformation.network.C2SAbilityPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -29,11 +28,13 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.animal.Fox;
-import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.animal.Squid;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.camel.Camel;
+import net.minecraft.world.entity.animal.goat.Goat;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.Illusioner;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.common.NeoForge;
@@ -50,17 +51,17 @@ import java.util.Map;
  */
 public final class ClientMorphEvents {
 
-    /** 上一次处理过的客户端世界，用于切换世界时清理旧的音效假实体缓存。 */
+    /** 上一次处理过的客户端世界，用于切换世界时清理音效假实体缓存。 */
     private static ClientLevel lastSoundLevel;
 
-    /** 记录每个客户端玩家上一次看到的形变状态，用于检测形变变化或玩家重建并刷新实体尺寸。 */
+    /** 每个玩家上一次被观察到的形变状态，用于检测形变变化并刷新实体尺寸。 */
     private static final Map<Integer, SeenMorph> LAST_MORPH_IDS = new HashMap<>();
 
     /**
      * 玩家上一次被观察到的形变状态。
      *
      * @param morphId 当时的形变 id，人类形态为 null
-     * @param player  当时观察到的玩家实体实例，重生或换维度后实例可能变化
+     * @param player  当时观察到的玩家实体实例
      */
     private record SeenMorph(@Nullable ResourceLocation morphId, Player player) {
     }
@@ -81,7 +82,7 @@ public final class ClientMorphEvents {
     /**
      * 游戏总线事件，仅在客户端注册。
      * <p>
-     * 依次注册客户端 tick、玩家渲染、手臂渲染与关卡渲染阶段四个监听器。
+     * 注册客户端 tick、玩家渲染、手臂渲染与关卡渲染阶段监听器。
      */
     public static void registerGameEvents() {
         NeoForge.EVENT_BUS.addListener(ClientMorphEvents::onClientTick);
@@ -90,13 +91,10 @@ public final class ClientMorphEvents {
         NeoForge.EVENT_BUS.addListener(ClientMorphEvents::onRenderLevelStage);
     }
 
-    // 事件处理
-
     /**
      * 客户端 tick 时处理界面快捷键并推进客户端特效。
      * <p>
-     * 打开界面的按键只在没有已打开界面且玩家存在时生效；
-     * 同时推进形变假实体动画与飘魂特效寿命。
+     * 打开界面的按键只在没有已打开界面且玩家存在时生效，同时推进假实体动画与飘魂特效寿命。
      *
      * @param event 客户端 tick 事件
      */
@@ -114,6 +112,9 @@ public final class ClientMorphEvents {
             }
         }
         ClientLevel level = minecraft.level;
+        if (level != lastSoundLevel) {
+            ClientPayloadHandlers.clearCombatVisuals();
+        }
         if (level != null) {
             if (lastSoundLevel != level) {
                 if (lastSoundLevel != null) {
@@ -121,6 +122,7 @@ public final class ClientMorphEvents {
                 }
                 lastSoundLevel = level;
             }
+            ensureIllusionerDummies(level);
             PlayerMorphDummies.tick(level);
             refreshChangedDimensions(level);
         } else {
@@ -131,13 +133,34 @@ public final class ClientMorphEvents {
             LAST_MORPH_IDS.clear();
         }
         SoulGhostManager.tick();
+        GuardianBeamRenderer.tick();
+    }
+
+    /**
+     * 提前建好所有处于幻术师分身状态的玩家假实体。
+     * <p>
+     * 第一人称本地玩家不会触发 RenderPlayerEvent.Pre，其他玩家也需要在首帧之前有假实体。
+     *
+     * @param level 当前客户端世界
+     */
+    private static void ensureIllusionerDummies(ClientLevel level) {
+        for (Player player : level.players()) {
+            if (!player.isInvisible()
+                    || ClientPayloadHandlers.illusionState(player.getId(), player.tickCount) == null) {
+                continue;
+            }
+            ResourceLocation morphId = MorphApi.currentMorphId(player).orElse(null);
+            MorphDefinition definition = morphId == null ? null : MorphApi.currentDefinition(player).orElse(null);
+            if (definition != null && definition.entityType() == EntityType.ILLUSIONER) {
+                PlayerMorphDummies.get(player, morphId, definition.entityType(), definition.variant().orElse(null));
+            }
+        }
     }
 
     /**
      * 检测形变变化并刷新玩家实体尺寸。
      * <p>
-     * 客户端没有形变切换的回调，逐 tick 比对上帧的形变 id：
-     * 变化的玩家会重建碰撞箱与眼高，让镜头和碰撞立即跟上新生物体型。
+     * 逐 tick 比对上帧的形变 id，变化的玩家会重建碰撞箱与眼高。
      *
      * @param level 当前客户端世界
      */
@@ -162,9 +185,8 @@ public final class ClientMorphEvents {
     /**
      * 玩家形变后的第三人称渲染。
      * <p>
-     * 取消原版玩家模型渲染，改用假实体渲染目标生物模型。
-     * 每帧从玩家同步位置、朝向、姿态与动画状态，名牌显示玩家自己的名字。
-     * 第一人称看自己、隐身或旁观时交回原版逻辑。
+     * 取消原版玩家模型渲染，改用假实体渲染目标生物模型，名牌显示玩家自己的名字。
+     * 第一人称看自己或旁观时不接管，隐身时仅在幻术师分身期间由原版画 4 份分身。
      *
      * @param event 玩家渲染前事件
      */
@@ -174,8 +196,7 @@ public final class ClientMorphEvents {
         if (player == minecraft.player && minecraft.options.getCameraType().isFirstPerson()) {
             return;
         }
-        // 隐身或旁观时不接管渲染，交回原版逻辑，隐身后不应露出生物模型
-        if (player.isInvisible() || player.isSpectator()) {
+        if (player.isSpectator()) {
             return;
         }
         ResourceLocation morphId = MorphApi.currentMorphId(player).orElse(null);
@@ -194,12 +215,23 @@ public final class ClientMorphEvents {
         if (dummy == null) {
             return;
         }
+        boolean cloneDisplay = player.isInvisible()
+                && dummy instanceof Illusioner
+                && ClientPayloadHandlers.illusionState(player.getId(), player.tickCount) != null;
+        if (player.isInvisible() && !cloneDisplay) {
+            return;
+        }
         event.setCanceled(true);
 
         float partialTick = event.getPartialTick();
         syncDummy(dummy, player);
-        dummy.setCustomName(player.getDisplayName());
-        dummy.setCustomNameVisible(true);
+        if (cloneDisplay) {
+            dummy.setCustomName(null);
+            dummy.setCustomNameVisible(false);
+        } else {
+            dummy.setCustomName(player.getDisplayName());
+            dummy.setCustomNameVisible(true);
+        }
 
         EntityRenderer<? super LivingEntity> renderer = minecraft.getEntityRenderDispatcher().getRenderer(dummy);
         float yaw = Mth.lerp(partialTick, player.yRotO, player.getYRot());
@@ -209,8 +241,7 @@ public final class ClientMorphEvents {
     /**
      * 第一人称形变手臂渲染。
      * <p>
-     * 玩家处于形变状态时空手抬手时，取消原版玩家手臂，改用形变生物模型的手部部件渲染。
-     * 模型没有手部部件时只取消原版手臂，第一人称不显示手。隐身后保留原版逻辑。
+     * 形变状态空手抬手时取消原版玩家手臂，改用形变生物模型的手部部件渲染；无手部部件时不显示手。
      *
      * @param event 手臂渲染事件
      */
@@ -262,13 +293,15 @@ public final class ClientMorphEvents {
     }
 
     /**
-     * 关卡渲染阶段事件，在实体渲染之后绘制飘魂特效。
+     * 关卡渲染阶段事件，在实体渲染之后绘制飘魂特效与第一人称补画。
      *
      * @param event 关卡渲染阶段事件
      */
     private static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             SoulGhostManager.render(event);
+            GuardianBeamRenderer.renderFirstPerson(event);
+            IllusionerClonesRenderer.renderFirstPerson(event);
         }
     }
 
@@ -276,6 +309,8 @@ public final class ClientMorphEvents {
      * 把玩家当前姿态、朝向、受击与挥手动画搬到假实体上。
      * <p>
      * 行走动画进度在客户端 tick 里单独同步，这里只复制逐帧变化的姿态与动画字段。
+     * <p>
+     * 陆地扑腾、鱿鱼朝向、凋灵转头、炽足兽冷色、嗅探动画与守卫者激光由假实体自行复刻。
      *
      * @param dummy  形变假实体
      * @param player 对应的玩家
@@ -289,7 +324,6 @@ public final class ClientMorphEvents {
         dummy.setOnGround(player.onGround());
         if (MorphTraits.flopsOnLand(dummy.getType()) && player.onGround() && !player.isInWater()
                 && !player.isSpectator()) {
-            // 原版鱼在陆地靠 aiStep 随机起跳并播放扑腾声；假实体不跑 aiStep，这里按 tick 复刻位置和音效
             float hop = Math.abs(Mth.sin(player.tickCount * 0.6F)) * 0.12F;
             dummy.setPos(player.getX(), player.getY() + hop, player.getZ());
             dummy.setOnGround(false);
@@ -301,12 +335,24 @@ public final class ClientMorphEvents {
         dummy.setXRot(player.getXRot());
         dummy.yRotO = player.yRotO;
         dummy.xRotO = player.xRotO;
-        // 鱿鱼假实体的身体朝向由 PlayerMorphDummies.tickSquid 按原版游动方向推进，不能被玩家视角覆盖
         if (!(dummy instanceof Squid)) {
             dummy.yBodyRot = player.getYRot();
             dummy.yBodyRotO = player.yRotO;
             dummy.yHeadRot = player.getYRot();
             dummy.yHeadRotO = player.yRotO;
+        }
+        if (dummy instanceof WitherBoss && MorphTraits.hasWitherFlight(dummy.getType())) {
+            PlayerMorphDummies.WitherYaw witherYaw = PlayerMorphDummies.witherYaw(player.getId());
+            if (witherYaw != null) {
+                dummy.setYRot(witherYaw.yaw());
+                dummy.yRotO = witherYaw.prevYaw();
+                dummy.yBodyRot = witherYaw.yaw();
+                dummy.yBodyRotO = witherYaw.prevYaw();
+                dummy.yHeadRot = PlayerMorphDummies.witherHeadYaw(witherYaw.yaw(), player.getYRot());
+                dummy.yHeadRotO = PlayerMorphDummies.witherHeadYaw(witherYaw.prevYaw(), player.yRotO);
+                dummy.setXRot(PlayerMorphDummies.witherHeadPitch(player.getXRot()));
+                dummy.xRotO = PlayerMorphDummies.witherHeadPitch(player.xRotO);
+            }
         }
         dummy.setSprinting(player.isSprinting());
         dummy.setShiftKeyDown(player.isShiftKeyDown());
@@ -325,11 +371,9 @@ public final class ClientMorphEvents {
             goat.getEntityData().set(GoatHornAccessor.transformation$rightHornKey(), horns >= 2);
         }
         if (dummy instanceof net.minecraft.world.entity.monster.Strider strider) {
-            // 离开岩浆时原版切冷色纹理并发抖；假实体不跑 aiStep，这里按玩家所在流体同步
             strider.setSuffocating(!player.isInLava());
         }
         if (dummy instanceof net.minecraft.world.entity.animal.sniffer.Sniffer sniffer) {
-            // 嗅探动画：按服务端下发的时间推进嗅探→挖掘阶段，结束后回到待机
             long elapsed = ClientPayloadHandlers.sniffElapsed(player.getId(), player.tickCount);
             if (elapsed >= 0L && elapsed < 50L) {
                 sniffer.transitionTo(net.minecraft.world.entity.animal.sniffer.Sniffer.State.SNIFFING);
@@ -342,6 +386,20 @@ public final class ClientMorphEvents {
                 }
             }
         }
+        if (dummy instanceof net.minecraft.world.entity.monster.Guardian guardian) {
+            ClientPayloadHandlers.BeamState beam = ClientPayloadHandlers.beamState(player.getId(), player.tickCount);
+            if (beam != null) {
+                guardian.getEntityData().set(GuardianBeamAccessor.transformation$attackTargetKey(), beam.targetId());
+                ((GuardianBeamAccessor) guardian).transformation$setClientSideCachedAttackTarget(null);
+                int tick = (int) Math.min(player.tickCount - beam.startTick(), beam.durationTicks() - 1);
+                ((GuardianBeamAccessor) guardian).transformation$setClientSideAttackTime(Math.max(0, tick));
+            } else {
+                guardian.getEntityData().set(GuardianBeamAccessor.transformation$attackTargetKey(), 0);
+                ((GuardianBeamAccessor) guardian).transformation$setClientSideCachedAttackTarget(null);
+                ((GuardianBeamAccessor) guardian).transformation$setClientSideAttackTime(0);
+            }
+        }
+        PlayerMorphDummies.applyGuardianHop(dummy, player);
         Pose pose = player.getPose();
         if (dummy instanceof Camel && (MorphTraits.isCamelSitting(player) || MorphTraits.isCamelRising(player))) {
             pose = Pose.SITTING;

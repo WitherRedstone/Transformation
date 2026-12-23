@@ -19,15 +19,16 @@ import java.util.Locale;
 /**
  * 第一人称形变手臂渲染。
  * <p>
- * 玩家处于形变状态时，从形变生物的渲染器取模型，自动找出手部对应的部件
- * 按空手姿态渲染，替代原版玩家手臂。部件按字段名反射查找，新增生物无需改代码；
- * 渲染时把部件枢轴对齐到玩家手臂枢轴，避免每类模型手写视角偏移。
- * 模型没有可用手部部件时返回 false，由调用方决定隐藏原版手臂。
+ * 形变时从形变生物渲染器取模型，按字段名反射找出手部部件并按空手姿态渲染，
+ * 渲染时把部件枢轴对齐到玩家手臂枢轴；没有可用手部部件时返回 false。
  */
 public final class MorphFirstPersonArm {
 
+    /** 玩家手臂枢轴 X 的兜底值。 */
     private static final float FALLBACK_ARM_X = 5.0F;
+    /** 玩家手臂枢轴 Y 的兜底值。 */
     private static final float FALLBACK_ARM_Y = 2.0F;
+    /** 玩家手臂枢轴 Z 的兜底值。 */
     private static final float FALLBACK_ARM_Z = 0.0F;
 
     private MorphFirstPersonArm() {
@@ -43,7 +44,7 @@ public final class MorphFirstPersonArm {
      * @param renderer      形变生物对应的渲染器
      * @param arm           当前要渲染的手，左手或右手
      * @param playerArmPart 玩家模型对应手臂部件，用于取对齐枢轴，可为 null
-     * @return 成功渲染手部模型返回 true，模型没有可用的手部部件返回 false
+     * @return 成功渲染手部模型返回 true，否则返回 false
      */
     @SuppressWarnings("unchecked")
     public static boolean render(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
@@ -97,9 +98,7 @@ public final class MorphFirstPersonArm {
     /**
      * 按字段名反射查找充当手部的模型部件。
      * <p>
-     * 覆盖 ModelPart 单字段（rightArm / leftFrontLeg 等）与数组字段
-     * （鱿鱼触手、烈焰人棒）。新增模型只要部件字段按原版命名即可自动识别，
-     * 无需在本类加 instanceof 分支。
+     * 覆盖单字段与数组字段，新增模型按原版命名即可自动识别，无需加 instanceof 分支。
      *
      * @param model 形变生物模型
      * @param arm   当前要渲染的手
@@ -131,7 +130,6 @@ public final class MorphFirstPersonArm {
                         bestScore = score;
                     }
                 } catch (IllegalAccessException | RuntimeException ignored) {
-                    // 字段不可访问时跳过，继续找下一候选
                 }
             }
         }
@@ -165,6 +163,8 @@ public final class MorphFirstPersonArm {
 
     /**
      * 处理以数组存放的手部部件：鱿鱼触手、烈焰人棒状部件。
+     * <p>
+     * 触手取任意一根，烈焰人取上半身棒状部件中靠外侧的一根。
      *
      * @param model 形变生物模型
      * @param arm   当前要渲染的手
@@ -187,13 +187,11 @@ public final class MorphFirstPersonArm {
                     if (parts == null || parts.length == 0) {
                         continue;
                     }
-                    // 触手取任意一根，烈焰人取上半身棒状部件中靠外侧的一根
                     int index = name.contains("upperbody")
                             ? Math.min(10, parts.length - 1)
                             : (arm == HumanoidArm.LEFT ? 0 : parts.length - 1);
                     return parts[index];
                 } catch (IllegalAccessException | RuntimeException ignored) {
-                    // 继续找下一候选
                 }
             }
         }
@@ -203,10 +201,7 @@ public final class MorphFirstPersonArm {
     /**
      * 把形变部件的枢轴对齐到玩家手臂枢轴。
      * <p>
-     * 原版第一人称手臂把玩家模型的 rightArm/leftArm 部件直接渲染到已变换好的坐标栈上，
-     * 部件自身的 x/y/z 枢轴会被 ModelPart.render 再叠加一次。形变生物的前腿、触手枢轴
-     * 与玩家手臂完全不同，直接渲染会偏移；这里按两者枢轴差值平移坐标栈，
-     * 使形变部件从玩家手臂的位置长出来，对所有模型通用，无需逐模型调偏移。
+     * 按两者枢轴差值平移坐标栈，使形变部件从玩家手臂位置长出，对所有模型通用。
      *
      * @param poseStack     当前姿态栈
      * @param part          形变部件
@@ -225,9 +220,7 @@ public final class MorphFirstPersonArm {
     /**
      * 取形变生物渲染器自身使用的渲染层。
      * <p>
-     * 走渲染器的图层选择而不是写死某种渲染类型，
-     * 半透明、发光等特殊生物的手部贴图与本体保持一致的渲染方式。
-     * getRenderType 通过访问器 mixin 调用。
+     * 调用渲染器的 getRenderType 选择渲染层，让半透明、发光等生物的手部与本体保持一致。
      *
      * @param renderer 形变生物渲染器
      * @param dummy    形变生物假实体

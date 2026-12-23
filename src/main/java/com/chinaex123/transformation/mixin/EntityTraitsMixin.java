@@ -12,8 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * 实体层面的形变特性注入。
  * <p>
- * 玩家形变为火焰免疫类生物（烈焰人、岩浆怪、炽足兽等）后，
- * 火焰免疫判定改为返回 true，不再被火焰与岩浆灼烧。
+ * 火焰免疫类形变不再被火焰与岩浆灼烧。
  */
 @Mixin(Entity.class)
 public abstract class EntityTraitsMixin {

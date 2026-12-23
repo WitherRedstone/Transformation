@@ -21,9 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * 生物层面的形变特性注入。
  * <p>
- * 玩家处于形变状态时，实体尺寸改为形变生物的真实尺寸（自带眼高），
- * 碰撞箱、镜头高度与交互范围随之变化；怕水生物在接触水时改为会受到水伤害；
- * 蝙蝠形变获得虚拟夜视，鸡形变获得虚拟缓降。
+ * 形变后替换实体尺寸、移动限制、攀爬、怕水判定与虚拟状态效果。
  */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityTraitsMixin {
@@ -53,16 +51,12 @@ public abstract class LivingEntityTraitsMixin {
     }
 
     /**
-     * 形变移动限制与美西螈陆地慢爬。
+     * 按形变规则缩放或清零水平移动输入。
      * <p>
-     * 犰狳蜷缩或骆驼卧下时把水平输入清零，只保留竖直分量，
-     * 这样行走、游泳、飞行都无法主动位移，重力与落地仍正常；
-     * 美西螈在陆地上把水平输入乘 AXOLOTL_LAND_SPEED_FACTOR 回落到原版的慢爬速度，
-     * 水陆两栖形变陆地减半、青蛙陆地 ×0.4；猫科形变陆地步行 ×1.25、疾跑补到总计 ×1.75；
-     * 驴/马/骡 ×1.2；海豚在水中 ×1.5，其他水中形变不缩放，靠数据包里的 swim_speed 属性放大水中加速度。
+     * 蜷缩、卧下或嗅探时清零水平输入；美西螈、两栖、猫科、坐骑等按各自系数缩放。
      *
      * @param travelVector 原始移动输入向量
-     * @return 按形变规则缩放或清零水平分量后的向量
+     * @return 缩放或清零水平分量后的向量
      */
     @ModifyVariable(method = "travel", at = @At("HEAD"), argsOnly = true)
     private Vec3 transformation$lockCurledTravel(Vec3 travelVector) {
@@ -80,6 +74,9 @@ public abstract class LivingEntityTraitsMixin {
                 if (MorphTraits.fastSwimmer(type)) {
                     factor = MorphTraits.FAST_SWIMMER_WATER_SPEED_FACTOR;
                 }
+            } else if (MorphTraits.hasNightSpeedBoost(type)
+                    && player.level().dimensionType().hasSkyLight() && !player.level().isDay()) {
+                factor = MorphTraits.NIGHT_SPEED_FACTOR;
             } else if (MorphTraits.isAxolotl(player)) {
                 factor = MorphTraits.AXOLOTL_LAND_SPEED_FACTOR;
             } else if (MorphTraits.hasAmphibiousSpeed(type)) {
@@ -101,6 +98,23 @@ public abstract class LivingEntityTraitsMixin {
     }
 
     /**
+     * 蜘蛛形变贴墙时视作可攀爬。
+     * <p>
+     * 复用原版 travel/handleOnClimbable 的攀爬、限速与防摔落逻辑。
+     *
+     * @param cir 返回回调，贴墙时写入 true
+     */
+    @Inject(method = "onClimbable", at = @At("HEAD"), cancellable = true)
+    private void transformation$spiderClimb(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Player player
+                && MorphTraits.hasSpiderClimb(MorphTraits.currentType(player))
+                && !player.isSpectator()
+                && MorphTraits.isNextToWall(player)) {
+            cir.setReturnValue(true);
+        }
+    }
+
+    /**
      * 形变后按生物类型决定是否怕水。
      *
      * @param cir 返回回调，怕水时写入 true
@@ -116,9 +130,7 @@ public abstract class LivingEntityTraitsMixin {
     }
 
     /**
-     * 形变为蝙蝠时视为拥有夜视效果，形变为鸡时视为拥有缓降效果。
-     * <p>
-     * 缓降会让下落速度被限制在很低的值，并在落地前清零摔落距离，实现鸡的延缓下降。
+     * 蝙蝠形变视为拥有夜视，鸡形变视为拥有缓降。
      *
      * @param effect 状态效果
      * @param cir    返回回调，命中虚拟效果时写入 true

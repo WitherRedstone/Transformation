@@ -24,26 +24,25 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 形变生物音效工具。
  * <p>
- * 按生物类型缓存一个不加入世界的假实体，通过调用器读取该生物自己的
- * 受伤、死亡、环境与脚步声，并在世界中播放，供玩家形变后复用。
- * 其他模组可以通过 SoundOverride 为指定生物类型覆盖音效；
- * 每个世界单独缓存假实体，由世界卸载、停服与客户端换世界钩子主动清理。
+ * 按世界与生物类型缓存假实体，读取生物自身音效供形变玩家复用。
+ * SoundOverride 可覆盖音效，缓存由世界卸载与停服钩子清理。
  */
 public final class MorphSounds {
 
-    /** 世界到该世界内生物类型假实体的缓存，由世界卸载与停服钩子主动清理。 */
+    /** 世界内生物类型假实体的缓存，由世界卸载与停服钩子清理。 */
     private static final Map<Level, Map<EntityType<?>, LivingEntity>> PROXIES = new IdentityHashMap<>();
 
-    /** 其他模组注册的音效覆盖，优先于假实体默认读取结果。 */
+    /** 其他模组注册的音效覆盖，优先于假实体读取结果。 */
     private static final Map<EntityType<?>, SoundOverride> OVERRIDES = new ConcurrentHashMap<>();
 
+    /** 禁止实例化。 */
     private MorphSounds() {
     }
 
     /**
      * 音效覆盖配置。
      * <p>
-     * 各字段为 null 时回退为读取生物自身的音效方法，音量与音高为 null 时回退生物默认值。
+     * 音效为 null 时回退生物自身音效，音量与音高为 null 时回退生物默认值。
      *
      * @param hurt    受伤音效
      * @param death   死亡音效
@@ -63,10 +62,9 @@ public final class MorphSounds {
     }
 
     /**
-     * 为指定生物类型注册音效覆盖。
+     * 注册生物类型的音效覆盖。
      * <p>
-     * 供其他模组联动使用：当模组生物的音效不走原版音效方法或需要换音效时，
-     * 在模组初始化阶段调用即可生效；后注册的覆盖先前注册。
+     * 供其他模组联动，后注册覆盖先前注册。
      *
      * @param type     生物实体类型
      * @param override 音效覆盖配置
@@ -91,7 +89,7 @@ public final class MorphSounds {
     /**
      * 清理指定世界的假实体缓存。
      * <p>
-     * 假实体内部持有世界引用，不能靠弱引用回收，需要在世界卸载或切换时主动移除。
+     * 假实体持有世界引用，需在卸载或切换世界时主动移除。
      *
      * @param level 要清理的世界
      */
@@ -104,7 +102,7 @@ public final class MorphSounds {
     /**
      * 清理全部世界的假实体缓存。
      * <p>
-     * 停服或客户端退出时调用，释放所有缓存假实体。
+     * 停服或客户端退出时调用。
      */
     public static void clearAll() {
         synchronized (PROXIES) {
@@ -137,8 +135,8 @@ public final class MorphSounds {
     /**
      * 解析受伤音效。
      * <p>
-     * 返回 null 表示既没有覆写也没有可用的假实体，调用方应保留原版玩家音效；
-     * 返回空 Optional 表示该生物本身没有受伤音效，应当静音。
+     * 返回 null 表示无覆盖且无假实体，调用方保留原版玩家音效；
+     * 返回空 Optional 表示该生物没有受伤音效，应静音。
      *
      * @param type   生物实体类型
      * @param level  生物所在世界
@@ -196,7 +194,7 @@ public final class MorphSounds {
      *
      * @param type  生物实体类型
      * @param level 生物所在世界
-     * @return 有环境音来源返回 true
+     * @return 有环境音来源返回 true，否则返回 false
      */
     public static boolean hasAmbientSound(EntityType<?> type, Level level) {
         SoundOverride override = OVERRIDES.get(type);
@@ -279,14 +277,14 @@ public final class MorphSounds {
     /**
      * 按该生物类型播放一次脚步声。
      * <p>
-     * 有脚步音效覆盖时直接在玩家位置播放；否则让假实体按生物自己的脚步声逻辑播放。
+     * 有脚步覆盖时直接在玩家位置播放，否则由假实体按生物自身逻辑播放。
      *
      * @param type   生物实体类型
      * @param level  生物所在世界
      * @param player 形变玩家
      * @param pos    踩踏的方块位置
      * @param state  踩踏的方块状态
-     * @return 已接管脚步声返回 true，无法播放时返回 false 交回原版
+     * @return 已接管脚步声返回 true，否则返回 false
      */
     public static boolean playStepSound(EntityType<?> type, Level level, Player player, BlockPos pos, BlockState state) {
         SoundOverride override = OVERRIDES.get(type);

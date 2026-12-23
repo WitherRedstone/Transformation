@@ -3,13 +3,17 @@ package com.chinaex123.transformation.event;
 import com.chinaex123.transformation.Transformation;
 import com.chinaex123.transformation.api.*;
 import com.chinaex123.transformation.api.ability.MorphAbilities;
-import com.chinaex123.transformation.config.MorphConfig;
+import com.chinaex123.transformation.config.ModCommonConfig;
 import com.chinaex123.transformation.network.S2CSoulAbsorbPayload;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -19,6 +23,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.*;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -51,6 +57,8 @@ public final class MorphEvents {
         NeoForge.EVENT_BUS.addListener(MorphEvents::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onLivingIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(MorphEvents::onLivingDamagePost);
+        NeoForge.EVENT_BUS.addListener(MorphEvents::onLivingKnockBack);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onMobEffectApplicable);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onItemUseFinish);
         NeoForge.EVENT_BUS.addListener(MorphEvents::onLevelUnload);
@@ -59,7 +67,9 @@ public final class MorphEvents {
     }
 
     /**
-     * 每服务端 tick 推进形变玩家的环境特性。
+     * 每服务端 tick 推进形变玩家的环境特性与被动效果。
+     * <p>
+     * 兔子形变持续补跳到跳跃提升 III，切回形态后自然消退。
      *
      * @param event 玩家 tick 后事件
      */
@@ -77,11 +87,13 @@ public final class MorphEvents {
             }
             MorphAbilities.tickGoatCharge(player);
             MorphAbilities.tickSniffDig(player);
+            MorphAbilities.tickElderBeam(player);
+            MorphAbilities.tickBlazeVolley(player);
             MorphAbilities.leaveSnowTrail(player);
-            // 兔子形变持续获得跳跃提升 III，效果每 tick 补到 40 刻，切回形态后自然消退
+            MorphAbilities.tickEnderDragonBreak(player);
             if (MorphTraits.hasRabbitJump(type)
                     && (player.getEffect(MobEffects.JUMP) == null
-                        || player.getEffect(MobEffects.JUMP).getAmplifier() != MorphTraits.RABBIT_JUMP_AMPLIFIER)) {
+                    || player.getEffect(MobEffects.JUMP).getAmplifier() != MorphTraits.RABBIT_JUMP_AMPLIFIER)) {
                 player.addEffect(new MobEffectInstance(MobEffects.JUMP, 40,
                         MorphTraits.RABBIT_JUMP_AMPLIFIER, false, false));
             } else if (MorphTraits.hasRabbitJump(type) && player.getEffect(MobEffects.JUMP).getDuration() < 30) {
@@ -122,10 +134,8 @@ public final class MorphEvents {
     /**
      * 处理受击与攻击相关特性。
      * <p>
-     * 玩家形变为犰狳并潜行蜷缩时，按原版犰狳公式把受到的伤害换算为 (伤害 - 1) / 2，
-     * 结果不低于 0；形变玩家对生物造成伤害时进入 15 秒敌意状态，
-     * 期间原本无视玩家的同类生物会恢复正常索敌与反击；
-     * 蜜蜂形变命中时另有 30% 概率使目标中毒 30 秒，成功时自身扣半颗心。
+     * 犰狳蜷缩按原版公式减伤，旋风人免疫非风弹弹射物、潜影贝免疫全部弹射物，
+     * 形变玩家攻击生物时进入敌意状态。
      *
      * @param event 生物即将受到伤害事件
      */
@@ -133,20 +143,147 @@ public final class MorphEvents {
         if (!(event.getEntity().level() instanceof ServerLevel)) {
             return;
         }
-        if (event.getEntity() instanceof Player victim && MorphTraits.isArmadilloCurled(victim)) {
-            event.setAmount(Math.max(0.0F, (event.getAmount() - 1.0F) / 2.0F));
+        if (event.getEntity() instanceof Player victim) {
+            if (MorphTraits.isArmadilloCurled(victim)) {
+                event.setAmount(Math.max(0.0F, (event.getAmount() - 1.0F) / 2.0F));
+            }
+            EntityType<?> victimType = MorphTraits.currentType(victim);
+            boolean projectile = event.getSource().is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE);
+            if (projectile
+                    && ((MorphTraits.hasBreezeProjectileImmune(victimType)
+                    && !event.getSource().is(net.minecraft.world.damagesource.DamageTypes.WIND_CHARGE))
+                    || MorphTraits.hasShulkerProjectileImmune(victimType))) {
+                event.setCanceled(true);
+                return;
+            }
         }
         if (event.getSource().getEntity() instanceof Player player
                 && player != event.getEntity()
                 && MorphTraits.currentType(player) != null) {
             MorphApi.markHostility(player);
-            EntityType<?> type = MorphTraits.currentType(player);
-            if (event.getAmount() > 0.0F && MorphTraits.poisonOnAttack(type)
-                    && player.getRandom().nextFloat() < MorphTraits.BEE_POISON_CHANCE) {
-                event.getEntity().addEffect(new MobEffectInstance(
-                        MobEffects.POISON, MorphTraits.BEE_POISON_TICKS, 0));
-                player.hurt(player.damageSources().generic(), MorphTraits.BEE_POISON_SELF_DAMAGE);
+        }
+    }
+
+    /**
+     * 真实扣血后施加攻击附带效果与潜影贝受伤瞬移。
+     * <p>
+     * 蜜蜂命中时有概率使目标中毒并自损，洞穴蜘蛛、尸壳、凋零骷髅与凋灵命中时附加对应状态效果。
+     *
+     * @param event 生物受伤后事件
+     */
+    private static void onLivingDamagePost(LivingDamageEvent.Post event) {
+        if (!(event.getEntity().level() instanceof ServerLevel) || event.getNewDamage() <= 0.0F) {
+            return;
+        }
+        if (event.getEntity() instanceof ServerPlayer victim
+                && MorphTraits.hasShulkerTeleportOnHurt(MorphTraits.currentType(victim))
+                && victim.getRandom().nextFloat() < MorphTraits.SHULKER_TELEPORT_CHANCE) {
+            shulkerTeleport(victim);
+        }
+        if (!(event.getSource().getEntity() instanceof Player player)
+                || player == event.getEntity()) {
+            return;
+        }
+        EntityType<?> type = MorphTraits.currentType(player);
+        if (type == null) {
+            return;
+        }
+        if (MorphTraits.poisonOnAttack(type)
+                && player.getRandom().nextFloat() < MorphTraits.BEE_POISON_CHANCE) {
+            event.getEntity().addEffect(new MobEffectInstance(
+                    MobEffects.POISON, MorphTraits.BEE_POISON_TICKS, 0));
+            player.hurt(player.damageSources().generic(), MorphTraits.BEE_POISON_SELF_DAMAGE);
+        }
+        if (MorphTraits.hasCaveSpiderPoison(type)) {
+            event.getEntity().addEffect(new MobEffectInstance(
+                    MobEffects.POISON, MorphTraits.CAVE_SPIDER_POISON_TICKS, 0));
+        }
+        if (MorphTraits.hasHuskHunger(type)) {
+            event.getEntity().addEffect(new MobEffectInstance(
+                    MobEffects.HUNGER, MorphTraits.HUSK_HUNGER_TICKS, 0));
+        }
+        if (MorphTraits.hasWitherSkeletonWither(type)) {
+            event.getEntity().addEffect(new MobEffectInstance(
+                    MobEffects.WITHER, MorphTraits.WITHER_SKELETON_WITHER_TICKS, 0));
+        }
+        if (MorphTraits.hasWitherWither(type)) {
+            event.getEntity().addEffect(new MobEffectInstance(
+                    MobEffects.WITHER, MorphTraits.WITHER_WITHER_TICKS, 1));
+        }
+    }
+
+    /**
+     * 拦截原版击退并写回精确速度。
+     * <p>
+     * 在 LivingEntity.hurt 内 knockback 之前已设置 lastHurtByMob，故可直接取到攻击者。
+     *
+     * @param event 生物击退事件
+     */
+    private static void onLivingKnockBack(LivingKnockBackEvent event) {
+        if (!(event.getEntity().level() instanceof ServerLevel)) {
+            return;
+        }
+        if (!(event.getEntity().getLastHurtByMob() instanceof Player player)
+                || event.getEntity() == player) {
+            return;
+        }
+        EntityType<?> type = MorphTraits.currentType(player);
+        if (!MorphTraits.hasHoglinLaunch(type) && !MorphTraits.hasRavagerKnockback(type)) {
+            return;
+        }
+        LivingEntity target = event.getEntity();
+        double dx = target.getX() - player.getX();
+        double dz = target.getZ() - player.getZ();
+        double length = Math.sqrt(dx * dx + dz * dz);
+        if (length > 1.0E-4D) {
+            dx /= length;
+            dz /= length;
+        } else {
+            float yaw = (float) Math.toRadians(player.getYRot());
+            dx = Mth.sin(yaw);
+            dz = -Mth.cos(yaw);
+        }
+        event.setCanceled(true);
+        if (MorphTraits.hasHoglinLaunch(type)) {
+            target.setDeltaMovement(dx * MorphTraits.HOGLIN_LAUNCH_HORIZONTAL,
+                    MorphTraits.HOGLIN_LAUNCH_UP, dz * MorphTraits.HOGLIN_LAUNCH_HORIZONTAL);
+        } else {
+            target.setDeltaMovement(dx * MorphTraits.RAVAGER_KNOCKBACK, 0.1D,
+                    dz * MorphTraits.RAVAGER_KNOCKBACK);
+        }
+        target.hurtMarked = true;
+    }
+
+    /**
+     * 潜影贝形变受伤后的随机附近瞬移。
+     *
+     * @param player 服务端形变玩家
+     */
+    private static void shulkerTeleport(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        BlockPos origin = player.blockPosition();
+        int range = MorphTraits.SHULKER_TELEPORT_RANGE;
+        for (int i = 0; i < 5; i++) {
+            BlockPos target = origin.offset(
+                    Mth.randomBetweenInclusive(player.getRandom(), -range, range),
+                    Mth.randomBetweenInclusive(player.getRandom(), -range, range),
+                    Mth.randomBetweenInclusive(player.getRandom(), -range, range));
+            if (target.getY() <= level.getMinBuildHeight() || !level.isEmptyBlock(target)
+                    || !level.getWorldBorder().isWithinBounds(target)) {
+                continue;
             }
+            AABB box = player.getBoundingBox().move(
+                    target.getX() + 0.5D - player.getX(),
+                    target.getY() - player.getY(),
+                    target.getZ() + 0.5D - player.getZ());
+            if (!level.noCollision(player, box)) {
+                continue;
+            }
+            level.playSound(null, origin, SoundEvents.SHULKER_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.0F);
+            player.teleportTo(level, target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D,
+                    java.util.Set.of(), player.getYRot(), player.getXRot());
+            level.gameEvent(GameEvent.TELEPORT, origin, GameEvent.Context.of(player));
+            return;
         }
     }
 
@@ -174,12 +311,9 @@ public final class MorphEvents {
     /**
      * 按形变生物处理呼吸与氧气变化。
      * <p>
-     * {@code undrownable} 标签的生物在水陆都不消耗氧气；
-     * {@code drowns_on_land} 标签的生物复刻原版美西螈的干涸机制：身体在水中、雨中或气泡柱里时回满氧气且不会溺水，
-     * 离开这些环境后在陆地上每刻消耗 1 点氧气（沿用玩家默认的 300 点上限，界面约 15 秒逐个消泡），
-     * 氧气条在陆地直接可见；创造与旁观不受窒息规则影响。
-     * 岸上窒息形变在定义里开启 water_breathing_link 且带有水下呼吸药水效果时，陆地也不消耗氧气。
-     * 其他可在水下呼吸的形变（水生生物标签）在水中无法呼吸时改为可以呼吸并回满氧气。
+     * undrownable 标签不消耗氧气；drowns_on_land 标签复刻美西螈干涸，
+     * 水中、雨中或气泡柱里回满氧气，陆地每刻消耗 1 点氧气，水下呼吸效果可免疫，创造与旁观除外。
+     * 其他水生形变在水中改为可呼吸并回满氧气。
      *
      * @param event 生物呼吸事件
      */
@@ -230,8 +364,7 @@ public final class MorphEvents {
     /**
      * 岸上窒息形变氧气耗尽时按原版美西螈干涸处理。
      * <p>
-     * 氧气降到 -20 时清零并造成 2 点干涸伤害、不喷水泡，
-     * 与 Axolotl#handleAirSupply 的陆地干涸一致；其他情况交回原版溺水逻辑。
+     * 氧气降到 -20 时清零并造成 2 点干涸伤害，其他情况交回原版溺水逻辑。
      *
      * @param event 生物溺水事件
      */
@@ -268,9 +401,8 @@ public final class MorphEvents {
     /**
      * 生物死亡时处理击杀收录、击杀触发被动与飘魂特效。
      * <p>
-     * 击杀触发被动按当前形变的实体类型标签判定，与是否收录该形变无关；
-     * 伤害来源没有直接实体时用击杀归属兜底；只有首次收录才提示玩家，
-     * 并在配置开启时向死亡位置附近的玩家广播飘魂特效包。
+     * 伤害来源没有直接实体时用击杀归属兜底；击杀触发被动按标签判定，与是否收录无关；
+     * 仅首次收录时提示玩家并在配置开启时广播飘魂特效。
      *
      * @param event 生物死亡事件
      */
@@ -279,15 +411,17 @@ public final class MorphEvents {
         if (!(victim.level() instanceof ServerLevel level)) {
             return;
         }
+        if (victim instanceof ServerPlayer deadPlayer) {
+            deadPlayer.removeEffect(MobEffects.INVISIBILITY);
+            MorphAbilities.clearCombatState(deadPlayer);
+        }
         Entity killer = event.getSource().getEntity();
         if (!(killer instanceof ServerPlayer)) {
-            // 火焰附加、点燃后延迟死亡等伤害来源没有直接实体，用击杀归属兜底
             killer = victim.getKillCredit();
         }
         if (!(killer instanceof ServerPlayer player)) {
             return;
         }
-        // 击杀触发被动按标签判定，与是否收录该形变无关
         if (MorphTraits.killRegeneration(MorphTraits.currentType(player))
                 && player.getRandom().nextFloat() < MorphTraits.KILL_REGEN_CHANCE) {
             player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, MorphTraits.KILL_REGEN_TICKS, 0));
@@ -310,7 +444,7 @@ public final class MorphEvents {
             return;
         }
         player.displayClientMessage(Component.translatable("transformation.message.unlocked"), true);
-        if (MorphConfig.GHOST_EFFECT_ENABLED.get()) {
+        if (ModCommonConfig.GHOST_EFFECT_ENABLED.get()) {
             S2CSoulAbsorbPayload payload = new S2CSoulAbsorbPayload(
                     BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType()),
                     victim.getX(), victim.getY(), victim.getZ(),

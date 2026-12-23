@@ -4,6 +4,11 @@
   "name_color": "#B8B8B8",
   "category": "monster",
   "xp_levels": 1,
+  "ability": {
+    "type": "shulker_bullet",
+    "description": "transformation.ability.desc.shulker_bullet",
+    "cooldown_ticks": 40
+  },
   "variant": {
     "Color": 8
   }

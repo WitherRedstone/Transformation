@@ -33,14 +33,14 @@ public abstract class LivingEntityRendererMixin {
     @Shadow
     protected EntityModel<?> model;
 
-    /** 每个模型实例根节点在默认姿态下的 y 值，记录于首次渲染、setupAnim 执行之前。 */
+    /** 每个层级模型根节点在默认姿态下的 y 值，首次渲染时记录。 */
     @Unique
     private static final Map<HierarchicalModel<?>, Float> transformation$restRootY = new WeakHashMap<>();
 
     /**
      * 猫科形变可见隐身生物。
      * <p>
-     * 只改本地渲染判定，不碰隐身效果的同步状态；本地玩家未形变或不是猫科时完全交回原版。
+     * 只改本地渲染判定，不碰隐身效果的同步状态。
      *
      * @param entity 正在渲染的生物
      * @param cir    返回回调，命中猫科形变时写入 true
@@ -57,16 +57,15 @@ public abstract class LivingEntityRendererMixin {
     /**
      * 在首次渲染时记录根节点默认高度。
      * <p>
-     * 此时 setupAnim 还没执行，取到的 y 就是模型静止姿态的基准值，
-     * 后续预览衰减都以它为原点计算。
+     * 此时 setupAnim 尚未执行，取到的 y 即模型静止姿态的基准值。
      *
-     * @param entity      当前渲染的生物
-     * @param entityYaw   实体朝向
+     * @param entity       当前渲染的生物
+     * @param entityYaw    实体朝向
      * @param partialTicks 帧间时间比例
-     * @param poseStack   姿态栈
-     * @param buffer      渲染缓冲区
-     * @param packedLight 打包的光照值
-     * @param ci          注入回调
+     * @param poseStack    姿态栈
+     * @param buffer       渲染缓冲区
+     * @param packedLight  打包的光照值
+     * @param ci           注入回调
      */
     @Inject(method = "render", at = @At("HEAD"))
     private void transformation$captureRestRootY(LivingEntity entity, float entityYaw, float partialTicks,
@@ -79,16 +78,16 @@ public abstract class LivingEntityRendererMixin {
     /**
      * 在 setupAnim 执行后按体型衰减根节点浮动幅度。
      * <p>
-     * 未开启预览、系数为 0 或 1、模型非层级结构、以及没有基准高度时都不做改动；
-     * 生效时把相对基准值的偏移乘以系数，保留原版姿态的形状只缩小幅度。
+     * 预览未开启、系数不满足条件、模型非层级结构或缺少基准高度时不作改动；
+     * 生效时把相对基准值的偏移乘以系数，只缩小幅度。
      *
-     * @param entity      当前渲染的生物
-     * @param entityYaw   实体朝向
+     * @param entity       当前渲染的生物
+     * @param entityYaw    实体朝向
      * @param partialTicks 帧间时间比例
-     * @param poseStack   姿态栈
-     * @param buffer      渲染缓冲区
-     * @param packedLight 打包的光照值
-     * @param ci          注入回调
+     * @param poseStack    姿态栈
+     * @param buffer       渲染缓冲区
+     * @param packedLight  打包的光照值
+     * @param ci           注入回调
      */
     @Inject(
             method = "render",

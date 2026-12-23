@@ -28,9 +28,8 @@ import java.util.List;
 /**
  * 首次收录特效管理，纯客户端。
  * <p>
- * 生物首次被击杀时，它的模型化为半透明魂魄，从死亡位置直线飘向击杀者并逐渐缩小淡出。
- * 半透明由 GhostRenderState 配合 RenderTypeMixin 切换渲染类型，
- * 再通过着色器颜色调低整体透明度实现。
+ * 生物首次被击杀时，模型化为半透明魂魄从死亡位置飘向击杀者并缩小淡出。
+ * 半透明由 GhostRenderState 配合 RenderTypeMixin 切换渲染类型实现。
  */
 public final class SoulGhostManager {
 
@@ -83,10 +82,9 @@ public final class SoulGhostManager {
     }
 
     /**
-     * 收到服务端特效包时调用，创建一条飘魂特效。
+     * 收到服务端特效包时创建一条飘魂特效。
      * <p>
-     * 世界未加载、实体类型不存在或假实体创建失败时跳过，
-     * 创建失败会记一条日志便于排查数据包引用问题。
+     * 世界未加载、实体类型不存在或假实体创建失败时跳过。
      *
      * @param entityTypeId  生物实体类型的资源 id
      * @param x             死亡位置 X 坐标
@@ -115,8 +113,7 @@ public final class SoulGhostManager {
     /**
      * 每客户端 tick 推进所有飘魂的寿命。
      * <p>
-     * 世界未加载时清空列表；目标玩家离开或特效到期时移除条目，
-     * 正常到期会在玩家位置生成吸收粒子。
+     * 目标玩家离开或特效到期时移除条目，正常到期会生成吸收粒子。
      */
     public static void tick() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -165,8 +162,7 @@ public final class SoulGhostManager {
     /**
      * 计算魂魄在指定时刻的世界坐标。
      * <p>
-     * 用平滑缓动从死亡位置直线飘向目标，不做上抛弧线，也不额外抬高高度；
-     * 纵向严格按直线插值，只叠加幅度很小的水平摆动让飘动不僵硬。
+     * 用平滑缓动从死亡位置直线飘向目标，并叠加小幅水平摆动。
      *
      * @param ghost    飘魂特效
      * @param target   目标玩家当前位置
@@ -199,10 +195,9 @@ public final class SoulGhostManager {
     }
 
     /**
-     * 在世界渲染的实体阶段之后调用，绘制所有飘魂。
+     * 在世界渲染的实体阶段之后绘制所有飘魂。
      * <p>
-     * 按进度插值位置、透明度与缩放，让假实体面向移动方向，
-     * 在 try / finally 中恢复着色器颜色与渲染状态，单条渲染失败只记日志跳过。
+     * 按进度插值位置、透明度与缩放，并让假实体面向移动方向，渲染后恢复着色器颜色与渲染状态。
      *
      * @param event 关卡渲染阶段事件，提供相机、姿态栈与帧间时间
      */
@@ -232,7 +227,6 @@ public final class SoulGhostManager {
             float alpha = Mth.lerp(progress, START_ALPHA, END_ALPHA);
             float scale = Mth.lerp(progress, START_SCALE, END_SCALE);
 
-            // 面向移动方向
             double dx = target.x - ghost.start.x;
             double dz = target.z - ghost.start.z;
             float yaw = (float) (Mth.atan2(dx, dz) * (180.0F / Math.PI));

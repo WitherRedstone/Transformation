@@ -3,30 +3,29 @@ package com.chinaex123.transformation.api;
 import com.mojang.serialization.Codec;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
-
 import java.util.Locale;
 
 /**
  * 形变分类。
  * <p>
  * 数据包 JSON 里可以写 category 覆盖默认归类，不写时按实体类型自动判断，
- * 实现敌对接口的生物归为怪物，其余归为生物。
+ * 命中 Boss 标签归为 Boss，敌对生物归为怪物，其余归为生物。
  */
 public enum MorphCategory implements StringRepresentable {
-
     /** 生物分类，数据包键名为 animal。 */
     ANIMAL("animal", "transformation.category.animal"),
-
     /** 怪物分类，数据包键名为 monster。 */
     MONSTER("monster", "transformation.category.monster"),
-
     /** Boss 分类，数据包键名为 boss，用于末影龙、凋零等首领生物。 */
     BOSS("boss", "transformation.category.boss");
 
     /** 用于数据包序列化与反序列化的编解码器。 */
     public static final Codec<MorphCategory> CODEC = StringRepresentable.fromEnum(MorphCategory::values);
 
+    /** 分类的字符串标识。 */
     private final String id;
+
+    /** 分类显示名对应的翻译键。 */
     private final String translationKey;
 
     /**

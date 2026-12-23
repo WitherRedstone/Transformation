@@ -6,10 +6,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 /**
- * 生物环境音方法访问器。
+ * 生物环境音方法调用器。
  * <p>
- * 环境音是 Mob 的受保护方法，这里通过调用器暴露，
- * 用于按形变生物类型播放对应生物的环境音。
+ * 暴露 Mob 的受保护环境音方法，供形变假实体按生物类型播放环境音。
  */
 @Mixin(Mob.class)
 public interface MobSoundInvoker {

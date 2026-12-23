@@ -11,9 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 /**
  * 生物锁定目标时的同类免战过滤。
  * <p>
- * 在 Mob.setTarget 入口过滤目标：目标是形变成同类且未处于敌意状态的玩家时改为清空目标。
- * 相比只拦 NearestAttackableTargetGoal，这一层对所有通过 setTarget 锁定目标的 AI 生效，
- * 包括 Brain 驱动的生物与其他模组的自定义索敌逻辑。
+ * 在 Mob.setTarget 入口过滤目标，对所有通过 setTarget 索敌的 AI 生效。
  */
 @Mixin(Mob.class)
 public abstract class MobTargetTruceMixin {

@@ -6,7 +6,7 @@ import com.chinaex123.transformation.api.ability.MorphAbilities;
 import com.chinaex123.transformation.client.MorphKeys;
 import com.chinaex123.transformation.client.render.EntityDummyPool;
 import com.chinaex123.transformation.client.render.EntityPreviewRenderer;
-import com.chinaex123.transformation.config.MorphConfig;
+import com.chinaex123.transformation.config.ModCommonConfig;
 import com.chinaex123.transformation.data.PlayerMorphData;
 import com.chinaex123.transformation.network.C2SFavoritePayload;
 import com.chinaex123.transformation.network.C2STransformPayload;
@@ -19,6 +19,7 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -27,6 +28,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,10 +37,8 @@ import java.util.*;
 /**
  * 形变与图鉴主界面，按 O 键打开。
  * <p>
- * 顶部两个页签为形变与图鉴，左侧分类按钮为生物与怪物，形变页在怪物下方多一个收藏。
- * 右侧是 5 列卡片网格，每页显示 3 行，支持滚轮按行滚动和拖动滚动条。
- * 卡片显示生物模型、名字与血量，左键形变，当前形态再点取消，右键切换收藏。
- * 所有边框、底板与图标都来自 GuiTextures 贴图。
+ * 顶部为形变与图鉴页签，左侧为生物、怪物、收藏分类，右侧为 5 列 3 行卡片网格。
+ * 左键形变或取消，右键收藏，支持滚轮与拖动滚动条。
  */
 public class MorphScreen extends Screen {
 
@@ -51,14 +51,14 @@ public class MorphScreen extends Screen {
     /** 顶部页签相对面板左上角的纵坐标。 */
     private static final int TAB_Y = 6;
 
-    /** 关闭按钮的横坐标，按面板右边缘计算。 */
+    /** 关闭按钮横坐标，按面板右边缘计算。 */
     private static final int CLOSE_X = GuiTextures.PANEL_W - 20;
-    /** 关闭按钮的纵坐标。 */
+    /** 关闭按钮纵坐标。 */
     private static final int CLOSE_Y = 10;
 
-    /** 左侧分类按钮的横坐标。 */
+    /** 左侧分类按钮横坐标。 */
     private static final int SIDE_X = 8;
-    /** 左侧分类按钮的起始纵坐标。 */
+    /** 左侧分类按钮起始纵坐标。 */
     private static final int SIDE_Y = 34;
     /** 左侧分类按钮之间的纵向间距。 */
     private static final int SIDE_STEP = 22;
@@ -93,14 +93,14 @@ public class MorphScreen extends Screen {
     /**
      * 卡片数据，一个条目对应网格里的一张卡。
      *
-     * @param morphId    形变 id，未收录的图鉴生物用实体 id 代替
-     * @param definition 形变定义，图鉴里没有定义的生物为 null
+     * @param morphId    形变 id，未收录图鉴生物用实体 id 代替
+     * @param definition 形变定义，无定义时为 null
      * @param entityType 用于模型预览与本地化名的实体类型
-     * @param preview    预览假实体，不适合展示的生物为 null
-     * @param name       卡片上显示的生物名字
-     * @param unlocked   卡片是否按已解锁渲染并可点击形变，创造模式下未收录但有定义的生物也为 true
-     * @param collected  是否真正收录过，击杀解锁或配置关闭击杀要求，收藏与已收录提示以它为准
-     * @param favorite   是否收藏，只有已收录的形变才可能为 true
+     * @param preview    预览假实体，不适合展示时为 null
+     * @param name       卡片上显示的名字
+     * @param unlocked   是否按已解锁渲染并可点击形变
+     * @param collected  是否真正收录过，收藏与已收录提示以它为准
+     * @param favorite   是否收藏
      * @param current    是否是玩家当前形态
      */
     private record CardEntry(
@@ -116,59 +116,73 @@ public class MorphScreen extends Screen {
     ) {
     }
 
-    /** 卡片预览缓存，键为形变 id（有定义的卡片）或 entity:实体 id（无定义的图鉴卡片）。 */
+    /** 卡片预览缓存，键为形变 id 或实体 id。 */
     private final Map<String, LivingEntity> previews = new HashMap<>();
 
-    /** 实体类型到其全部形变定义的索引，基础形态在前、变体按 id 升序。 */
+    /** 实体类型到形变定义的索引，基础形态在前、变体按 id 升序。 */
     private final Map<EntityType<?>, List<Map.Entry<ResourceLocation, MorphDefinition>>> defsByEntity = new IdentityHashMap<>();
 
-    /** 上次关闭界面时的页签、分类与滚动位置，重新打开时恢复。 */
+    /** 上次关闭界面时的页签。 */
     private static MorphTab savedTab = MorphTab.MORPH;
+    /** 上次关闭界面时的分类。 */
     private static SideTab savedSide = SideTab.ANIMAL;
+    /** 上次关闭界面时的滚动行。 */
     private static int savedScrollRow;
 
-    /** 形变 id 到定义的本地缓存，随注册表刷新一并重建。 */
+    /** 形变 id 到定义的本地缓存，随注册表刷新重建。 */
     private final Map<ResourceLocation, MorphDefinition> definitions = new HashMap<>();
 
     /** 当前页签与分类下待渲染的卡片条目。 */
     private final List<CardEntry> entries = new ArrayList<>();
 
-    /** 正在选择变体的实体类型，null 表示主列表；非 null 时卡片网格列出该实体的全部形变。 */
+    /** 正在选择变体的实体类型，null 表示主列表。 */
     @Nullable
     private EntityType<?> variantOf;
 
-    /** 进入变体选择前的滚动行，返回主列表时恢复。 */
+    /** 进入变体选择前的滚动行，返回时恢复。 */
     private int variantReturnScroll;
 
-    /** 最近一次主列表统计，变体选择界面沿用，避免按钮计数在子界面里跳动。 */
+    /** 最近一次主列表的生物数量，变体子界面沿用。 */
     private int lastAnimalCount;
+    /** 最近一次主列表的怪物数量，变体子界面沿用。 */
     private int lastMonsterCount;
+    /** 最近一次主列表的 Boss 数量，变体子界面沿用。 */
     private int lastBossCount;
+    /** 最近一次主列表的收藏数量，变体子界面沿用。 */
     private int lastFavoriteCount;
 
+    /** 当前页签。 */
     private MorphTab tab = MorphTab.MORPH;
+    /** 当前分类。 */
     private SideTab side = SideTab.ANIMAL;
+    /** 当前滚动行。 */
     private int scrollRow;
 
     /** 是否正在按住拖动滚动条。 */
     private boolean draggingScrollbar;
 
-    /** 界面状态签名，只有变化时才重建卡片列表。 */
+    /** 界面状态签名，仅在变化时重建卡片列表。 */
     private String stateSignature = "";
 
-    /** 主面板在屏幕上的左上角坐标。 */
+    /** 主面板左上角横坐标。 */
     private int panelLeft;
+    /** 主面板左上角纵坐标。 */
     private int panelTop;
 
-    /** 页签与侧栏按钮，保存引用以便更新选中态与计数后缀。 */
+    /** 形变页签按钮。 */
     private TexturedButton morphTabButton;
+    /** 图鉴页签按钮。 */
     private TexturedButton bestiaryTabButton;
+    /** 生物分类按钮。 */
     private TexturedButton animalButton;
+    /** 怪物分类按钮。 */
     private TexturedButton monsterButton;
+    /** Boss 分类按钮。 */
     private TexturedButton bossButton;
+    /** 收藏分类按钮。 */
     private TexturedButton favoriteButton;
 
-    /** 变体选择界面的返回按钮，只在进入变体子界面时显示。 */
+    /** 变体选择界面的返回按钮，只在子界面显示。 */
     private TexturedButton backButton;
 
     /**
@@ -187,7 +201,7 @@ public class MorphScreen extends Screen {
     }
 
     /**
-     * 记录当前页签、分类与滚动位置，关闭后重新打开时恢复到当前位置。
+     * 记录当前页签、分类与滚动位置。
      */
     private void rememberState() {
         savedTab = this.tab;
@@ -204,13 +218,10 @@ public class MorphScreen extends Screen {
         super.removed();
     }
 
-    // 初始化与状态刷新
-
     /**
      * 初始化界面布局与控件。
      * <p>
-     * 面板居中显示，依次创建顶部页签、关闭按钮与左侧分类按钮，
-     * 随后加载形变定义并按当前状态构建卡片列表。
+     * 面板居中显示，创建页签、关闭与分类按钮，再加载定义并构建卡片列表。
      */
     @Override
     protected void init() {
@@ -273,7 +284,7 @@ public class MorphScreen extends Screen {
     /**
      * 状态签名变化时重建卡片列表。
      * <p>
-     * 避免每帧重建预览实体与条目，只有页签、分类、定义数量或玩家数据变动时才刷新。
+     * 避免每帧重建预览实体与条目。
      */
     private void refreshIfChanged() {
         String signature = this.computeStateSignature();
@@ -286,8 +297,7 @@ public class MorphScreen extends Screen {
     /**
      * 计算当前界面状态的签名。
      * <p>
-     * 包含页签、分类、定义数量、击杀解锁配置、当前形态、已收录与收藏集合；
-     * 客户端尚未就绪时返回空串。
+     * 包含页签、分类、定义数量与玩家数据；客户端尚未就绪时返回空串。
      *
      * @return 用于比较状态是否变化的字符串
      */
@@ -298,12 +308,12 @@ public class MorphScreen extends Screen {
         PlayerMorphData data = MorphApi.data(this.minecraft.player);
         int definitionCount = MorphRegistry.registry(this.minecraft.level.registryAccess()).map(registry -> registry.size()).orElse(0);
         String variantKey = this.variantOf == null ? "" : BuiltInRegistries.ENTITY_TYPE.getKey(this.variantOf).toString();
-        return this.tab + "|" + this.side + "|" + definitionCount + "|" + MorphConfig.REQUIRE_KILL_TO_UNLOCK.get()
+        return this.tab + "|" + this.side + "|" + definitionCount + "|" + ModCommonConfig.REQUIRE_KILL_TO_UNLOCK.get()
                 + "|" + data.currentMorph() + "|" + data.unlocked() + "|" + data.favorites() + "|" + variantKey;
     }
 
     /**
-     * 从数据包注册表重新加载形变定义与实体索引。
+     * 重新加载形变定义与实体索引。
      * <p>
      * 客户端或世界未就绪时只清空缓存后返回。
      */
@@ -337,7 +347,7 @@ public class MorphScreen extends Screen {
     /**
      * 取或创建用于卡片预览的假实体。
      * <p>
-     * 结果按形变 id（有定义）或实体 id（无定义）缓存，同一实体的不同变体各自持有预览实体。
+     * 按形变 id 或实体 id 缓存，同一实体的不同变体各自持有预览实体。
      *
      * @param morphId    形变 id，无定义的图鉴生物传 null
      * @param type       要预览的实体类型
@@ -351,18 +361,25 @@ public class MorphScreen extends Screen {
             return this.previews.get(key);
         }
         LivingEntity preview = null;
+        CompoundTag variant = definition == null ? null : definition.variant().orElse(null);
         if (this.minecraft != null && type != EntityType.PLAYER && this.minecraft.level != null) {
-            preview = EntityDummyPool.get(type, definition == null ? null : definition.variant().orElse(null), this.minecraft.level);
+            preview = EntityDummyPool.get(type, variant, this.minecraft.level);
         }
         this.previews.put(key, preview);
+        if (preview != null && this.minecraft != null && this.minecraft.level != null) {
+            Vec3 center = this.minecraft.player == null ? Vec3.ZERO : this.minecraft.player.position();
+            var samples = MorphAttributeObservations.get(this.minecraft.level, center);
+            MorphAttributes.applyToPreview(preview,
+                    MorphAttributeObservations.find(samples, type, variant),
+                    definition == null ? Map.of() : definition.attributes());
+        }
         return preview;
     }
 
     /**
-     * 为当前页签与当前分类重建卡片条目。
+     * 为当前页签与分类重建卡片条目。
      * <p>
-     * 形变页只列已收录的形变，图鉴页遍历所有实体类型并标记是否有定义；
-     * 之后统计分类计数、修正滚动位置并更新按钮状态。
+     * 形变页列已收录形变，图鉴页遍历所有实体类型；随后统计计数、修正滚动位置并更新按钮。
      */
     private void rebuildEntries() {
         this.entries.clear();
@@ -372,11 +389,9 @@ public class MorphScreen extends Screen {
         Player player = this.minecraft.player;
         RegistryAccess access = this.minecraft.level.registryAccess();
         PlayerMorphData data = MorphApi.data(player);
-        boolean requireKill = MorphConfig.REQUIRE_KILL_TO_UNLOCK.get();
-        // 创造模式只在图鉴页解锁未收录形变；形变页保持和生存模式一样，只显示已收录的
+        boolean requireKill = ModCommonConfig.REQUIRE_KILL_TO_UNLOCK.get();
         boolean creativeBestiary = player.isCreative() && this.tab == MorphTab.BESTIARY;
 
-        // 变体子界面：列出同一实体的全部形变，计数沿用主列表，避免切换时按钮数字跳动
         if (this.variantOf != null) {
             List<Map.Entry<ResourceLocation, MorphDefinition>> defs = this.defsByEntity.get(this.variantOf);
             if (defs != null) {
@@ -408,8 +423,6 @@ public class MorphScreen extends Screen {
         int unlockedBosses = 0;
         int favoriteCount = 0;
 
-        // 主列表按实体类型聚合：同一实体不论有多少形变都只显示一张基础形态卡，
-        // 点击后进入变体选择子界面。计数也按实体去重，和卡片数量一致。
         for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
             if (type == EntityType.PLAYER) {
                 continue;
@@ -419,7 +432,6 @@ public class MorphScreen extends Screen {
                 defs = List.of();
             }
             if (defs.isEmpty()) {
-                // 图鉴页仍展示没有形变定义的可预览生物；形变页只列已收录形变，跳过
                 if (this.tab == MorphTab.MORPH || type.getCategory() == MobCategory.MISC) {
                     continue;
                 }
@@ -508,9 +520,9 @@ public class MorphScreen extends Screen {
      * <p>
      * 收藏按钮只在形变页显示；从图鉴页切回且仍停留在收藏时回退到生物分类。
      *
-     * @param animalCount  已收录的生物数量
-     * @param monsterCount 已收录的怪物数量
-     * @param bossCount    已收录的 Boss 数量
+     * @param animalCount   已收录的生物数量
+     * @param monsterCount  已收录的怪物数量
+     * @param bossCount     已收录的 Boss 数量
      * @param favoriteCount 收藏数量
      */
     private void updateButtonStates(int animalCount, int monsterCount, int bossCount, int favoriteCount) {
@@ -535,8 +547,7 @@ public class MorphScreen extends Screen {
     /**
      * 进入某个生物的变体选择子界面。
      * <p>
-     * 只有该实体类型确实存在多个形变定义时才进入；记录进入前的滚动位置，
-     * 返回时恢复，子界面里的计数沿用主列表统计，不重复累加。
+     * 仅当实体存在多个形变定义时进入；记录进入前的滚动位置，计数沿用主列表。
      *
      * @param type 要选择变体的实体类型
      */
@@ -641,8 +652,7 @@ public class MorphScreen extends Screen {
     /**
      * 渲染整个界面。
      * <p>
-     * 依次绘制背景、面板底板、卡片网格、滚动条、空列表提示与控件，
-     * 最后为鼠标悬停的卡片渲染提示框。
+     * 依次绘制背景、面板、卡片网格、滚动条、空列表提示与控件，最后渲染悬停提示框。
      *
      * @param graphics    绘图上下文
      * @param mouseX      鼠标横坐标
@@ -655,15 +665,12 @@ public class MorphScreen extends Screen {
 
         this.renderBackground(graphics, mouseX, mouseY, partialTick);
 
-        // 主面板底板
         graphics.blit(GuiTextures.PANEL, this.panelLeft, this.panelTop, 0.0F, 0.0F,
                 GuiTextures.PANEL_W, GuiTextures.PANEL_H, GuiTextures.PANEL_W, GuiTextures.PANEL_H);
 
-        // 卡片网格与滚动条
         int hoveredIndex = this.renderCards(graphics, mouseX, mouseY, partialTick);
         this.renderScrollbar(graphics);
 
-        // 空列表提示
         if (this.entries.isEmpty()) {
             Component empty = this.emptyText();
             int centerX = this.panelLeft + GRID_X + (COLS * (GuiTextures.CARD_W + GuiTextures.CARD_GAP) - GuiTextures.CARD_GAP) / 2;
@@ -671,7 +678,6 @@ public class MorphScreen extends Screen {
             graphics.drawCenteredString(this.font, empty, centerX, centerY - 4, 0xFF6E7C96);
         }
 
-        // 顶部页签、侧栏按钮与关闭按钮
         for (Renderable renderable : this.renderables) {
             renderable.render(graphics, mouseX, mouseY, partialTick);
         }
@@ -733,8 +739,7 @@ public class MorphScreen extends Screen {
     /**
      * 绘制单张卡片。
      * <p>
-     * 按锁定、当前形态、悬停等状态选择底图，再绘制模型预览、名字、血量，
-     * 未解锁时盖遮罩并只显示问号，已收藏时在右上角画星标。
+     * 按状态选择底图，绘制模型预览、名字与血量；未解锁时盖遮罩并显示问号，已收藏时画星标。
      *
      * @param graphics 绘图上下文
      * @param entry    卡片数据
@@ -747,7 +752,6 @@ public class MorphScreen extends Screen {
     private void drawCard(GuiGraphics graphics, CardEntry entry, int x, int y, boolean hovered, int mouseX, int mouseY) {
         boolean unlocked = entry.unlocked();
 
-        // 卡片底图，按状态选贴图
         ResourceLocation cardTexture;
         if (!unlocked) {
             cardTexture = hovered ? GuiTextures.CARD_LOCKED_HOVER : GuiTextures.CARD_LOCKED;
@@ -761,21 +765,18 @@ public class MorphScreen extends Screen {
         graphics.blit(cardTexture, x, y, 0.0F, 0.0F, GuiTextures.CARD_W, GuiTextures.CARD_H,
                 GuiTextures.CARD_W, GuiTextures.CARD_H);
 
-        // 生物模型预览，朝向跟随鼠标视角转动
         if (entry.preview() != null) {
             EntityPreviewRenderer.renderInBox(graphics, entry.preview(),
                     x + 2, y + CARD_PREVIEW_TOP, x + GuiTextures.CARD_W - 2, y + CARD_PREVIEW_BOTTOM, mouseX, mouseY);
         }
 
         if (!unlocked) {
-            // 未收录时盖一层半透明遮罩，只露出剪影
             graphics.blit(GuiTextures.CARD_LOCKED_OVERLAY, x, y, 0.0F, 0.0F, GuiTextures.CARD_W, GuiTextures.CARD_H,
                     GuiTextures.CARD_W, GuiTextures.CARD_H);
             graphics.drawCenteredString(this.font, "???", x + GuiTextures.CARD_W / 2, y + CARD_NAME_Y, 0xFF5E6B82);
             return;
         }
 
-        // 名字太宽时等比缩小，保证一行放得下
         String nameText = entry.name().getString();
         int nameColor = 0xFFE6ECF5;
         if (entry.name().getStyle().getColor() != null) {
@@ -790,7 +791,6 @@ public class MorphScreen extends Screen {
         graphics.drawCenteredString(this.font, nameText, 0, 0, nameColor);
         poseStack.popPose();
 
-        // 血量，心形贴图加数值
         if (entry.preview() != null) {
             String healthText = String.valueOf(Math.max(1, Mth.ceil(entry.preview().getMaxHealth())));
             int healthWidth = this.font.width(healthText);
@@ -803,7 +803,6 @@ public class MorphScreen extends Screen {
                     0xFFF2C7C7, false);
         }
 
-        // 收藏星标，画在右上角
         if (entry.favorite()) {
             graphics.blit(GuiTextures.ICON_STAR, x + GuiTextures.CARD_W - GuiTextures.ICON_STAR_SIZE - 2, y + 2,
                     0.0F, 0.0F, GuiTextures.ICON_STAR_SIZE, GuiTextures.ICON_STAR_SIZE,
@@ -853,7 +852,7 @@ public class MorphScreen extends Screen {
     /**
      * 计算滑块高度。
      * <p>
-     * 按可见行数占总行数的比例计算，下限为一整块滑块贴图的高度。
+     * 按可见行数占总行数的比例计算，下限为滑块贴图高度。
      *
      * @return 滑块高度，单位像素
      */
@@ -876,11 +875,11 @@ public class MorphScreen extends Screen {
     /**
      * 判断鼠标是否落在滚动条上。
      * <p>
-     * 轨道只有 4 像素宽，命中区左右各放宽 4 像素方便按住拖动。
+     * 命中区左右各放宽 4 像素方便按住拖动。
      *
      * @param mouseX 鼠标横坐标
      * @param mouseY 鼠标纵坐标
-     * @return 落在命中区内且存在可滚动内容时返回 true
+     * @return 落在命中区内且有可滚动内容时返回 true，否则返回 false
      */
     private boolean isOverScrollbar(double mouseX, double mouseY) {
         if (this.maxScrollRow() <= 0) {
@@ -920,7 +919,7 @@ public class MorphScreen extends Screen {
      * @param button 鼠标按键，0 为左键
      * @param dragX  横向拖动距离
      * @param dragY  纵向拖动距离
-     * @return 已处理拖动返回 true，否则交给父类处理
+     * @return 已处理拖动返回 true，否则返回 false
      */
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
@@ -937,7 +936,7 @@ public class MorphScreen extends Screen {
      * @param mouseX 鼠标横坐标
      * @param mouseY 鼠标纵坐标
      * @param button 鼠标按键，0 为左键
-     * @return 已处理松开事件返回 true，否则交给父类处理
+     * @return 已处理松开事件返回 true，否则返回 false
      */
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
@@ -951,8 +950,8 @@ public class MorphScreen extends Screen {
     /**
      * 画滚动条滑块。
      * <p>
-     * 贴图原生尺寸为 4x24，滑块更长时把中段纵向拉伸，上下各 6 像素圆角保持原样。
-     * 若直接按目标高度整段采样会超出贴图高度导致纵向重复平铺，看起来像好几个滑块叠在一起。
+     * 贴图原生尺寸为 4x24，滑块更长时把中段纵向拉伸，上下各 6 像素圆角保持原样；
+     * 整段采样会超出贴图高度导致平铺。
      *
      * @param graphics 绘图上下文
      * @param x        滑块左上角横坐标
@@ -977,10 +976,8 @@ public class MorphScreen extends Screen {
     /**
      * 解析主动技能的展示说明。
      * <p>
-     * 优先使用形变定义里 ability.description 写的本地化键或文本；
-     * 没写时按技能 id 查内置语言键 transformation.ability.desc.<id>，
-     * 仍找不到时退回技能 id 本身；没有 ability 字段时返回 null，
-     * 因为只打 has_ability 标签的情况已经有非 Shift 提示行了，不必再写一句空话。
+     * 优先使用 ability.description，其次按技能 id 查内置语言键，仍无则退回技能 id；
+     * 没有 ability 字段时返回 null。
      *
      * @param definition 形变定义
      * @param type       形变对应的实体类型，可为 null
@@ -1004,8 +1001,7 @@ public class MorphScreen extends Screen {
     /**
      * 把 JSON 里写的说明文本解析成展示组件。
      * <p>
-     * 文本是当前语言里存在的本地化键时按翻译显示，否则按普通文本原样显示，
-     * 方便数据包作者既可以用语言文件提供多语言说明，也可以直接写文字。
+     * 文本是当前语言里存在的本地化键时按翻译显示，否则原样显示。
      *
      * @param raw 原始文本或本地化键
      * @return 展示组件
@@ -1021,7 +1017,6 @@ public class MorphScreen extends Screen {
      * 把一条说明拆成多个条目，便于逐行展示。
      * <p>
      * 中文分号、英文分号、顿号、竖线和换行都视为分隔符，单个说明保持原样。
-     * 语言键先取当前语言的译文再拆，因此数据包作者只要用分号写多段说明即可自动分行。
      *
      * @param text 已经解析好的说明组件
      * @return 拆分后的条目列表，至少一条
@@ -1042,8 +1037,15 @@ public class MorphScreen extends Screen {
     }
 
     /**
-     * 向提示框追加一组说明。只有一条时沿用「标题：内容」单行格式，
-     * 多条时改成标题单独一行、每条内容前面加「- 」各占一行。
+     * 向提示框追加一组说明。
+     * <p>
+     * 只有一条时用「标题：内容」单行格式，多条时标题单独一行、每条内容前加「- 」。
+     *
+     * @param lines     文本行列表
+     * @param inlineKey 单条时的本地化键
+     * @param headerKey 多条时的标题本地化键
+     * @param entries   说明条目
+     * @param color     文本颜色
      */
     private static void appendDetailGroup(List<Component> lines, String inlineKey, String headerKey,
                                           List<Component> entries, ChatFormatting color) {
@@ -1063,9 +1065,8 @@ public class MorphScreen extends Screen {
     /**
      * 构造卡片悬停提示框的文本行。
      * <p>
-     * 依次显示名字、血量、击杀计数、技能与被动提示、解锁状态、代价和操作提示；
-     * 击杀计数超过 10000 时折叠显示 10000+，按住 Shift 显示精确值并展开主动技能与被动说明；
-     * 无定义或未解锁时提前返回，代价按玩家是否付得起用不同颜色显示。
+     * 依次显示名字、血量、击杀计数、技能与被动提示、解锁状态、代价与操作提示；
+     * 按住 Shift 展开详细说明，无定义或未解锁时提前返回。
      *
      * @param entry 悬停的卡片条目
      * @return 提示框的文本行列表
@@ -1101,11 +1102,8 @@ public class MorphScreen extends Screen {
             }
         }
         EntityType<?> type = definition.entityType();
-        // 变体是数据结构本身决定的：同一实体在主列表有多份定义时，点卡会先进入变体选择界面。
-        // 变体子界面里每张卡就是具体形态，不再重复提示"拥有变体"。
         boolean hasVariants = this.variantOf == null && type != null
                 && this.defsByEntity.getOrDefault(type, List.of()).size() > 1;
-        // 技能提示同时认 JSON 的 ability 与 has_ability 标签，新增形变只加标签也能显示
         boolean hasAbility = MorphAbilities.has(definition) || MorphTraits.hasAbilityHint(type);
         boolean hasExtraAction = MorphTraits.hasExtraActionHint(type);
         List<String> passiveEntries = new ArrayList<>();
@@ -1122,7 +1120,6 @@ public class MorphScreen extends Screen {
             }
         }
         if (shiftDown) {
-            // 按住 Shift 展开主动技能与被动说明，文本来自 JSON 的本地化键或自动推导的实际特性
             if (hasAbility) {
                 Component ability = this.abilityDescription(definition, type);
                 if (ability != null) {
@@ -1146,7 +1143,6 @@ public class MorphScreen extends Screen {
                 }
             }
             if (hasVariants) {
-                // 列出该实体全部形变的名字，基础形态在前、变体按 id 升序，与变体子界面顺序一致
                 List<Component> variants = new ArrayList<>();
                 for (Map.Entry<ResourceLocation, MorphDefinition> def : this.defsByEntity.get(type)) {
                     variants.add(def.getValue().displayName(type));
@@ -1199,7 +1195,6 @@ public class MorphScreen extends Screen {
         }
 
         if (hasVariants) {
-            // 主列表里带变体的卡点击后进变体选择，不是直接形变
             lines.add(Component.translatable("transformation.tooltip.hint_variants").withStyle(ChatFormatting.DARK_GRAY));
         } else if (entry.current()) {
             lines.add(Component.translatable("transformation.tooltip.hint_cancel").withStyle(ChatFormatting.DARK_GRAY));
@@ -1207,7 +1202,6 @@ public class MorphScreen extends Screen {
             lines.add(Component.translatable("transformation.tooltip.hint_morph").withStyle(ChatFormatting.DARK_GRAY));
         }
         if (entry.collected()) {
-            // 只有已收录的形变才能收藏或取消收藏
             lines.add(Component.translatable(entry.favorite()
                     ? "transformation.tooltip.hint_unfavorite"
                     : "transformation.tooltip.hint_favorite").withStyle(ChatFormatting.DARK_GRAY));
@@ -1217,8 +1211,6 @@ public class MorphScreen extends Screen {
         }
         return lines;
     }
-
-    // 输入处理
 
     /**
      * 根据鼠标坐标找到对应的卡片条目。
@@ -1251,20 +1243,19 @@ public class MorphScreen extends Screen {
     /**
      * 处理鼠标点击。
      * <p>
-     * 左键按住滚动条先开始拖拽，否则左键对卡片发送形变请求、右键发送收藏请求，
+     * 左键按住滚动条先开始拖拽，否则左键形变、右键收藏；
      * 两者都只对已解锁且有定义的形变生效，右键还要求已收录。
      *
      * @param mouseX 鼠标横坐标
      * @param mouseY 鼠标纵坐标
      * @param button 鼠标按键，0 左键、1 右键
-     * @return 事件已处理返回 true，否则返回 false 或交给父类
+     * @return 事件已处理返回 true，否则返回 false
      */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
-        // 左键点击或按住滚动条，开始拖拽并立刻跳到鼠标位置
         if (button == 0 && this.isOverScrollbar(mouseX, mouseY)) {
             this.draggingScrollbar = true;
             this.scrollToMouse(mouseY);
@@ -1275,7 +1266,6 @@ public class MorphScreen extends Screen {
             return false;
         }
         if (button == 0) {
-            // 主列表里点带变体的生物卡先进入变体选择，子界面里再点才是真正形变
             if (this.variantOf == null) {
                 List<Map.Entry<ResourceLocation, MorphDefinition>> defs = this.defsByEntity.get(entry.entityType());
                 if (defs != null && defs.size() > 1) {
@@ -1283,13 +1273,11 @@ public class MorphScreen extends Screen {
                     return true;
                 }
             }
-            // 左键切换成该形变，当前形态则取消形变
             PacketDistributor.sendToServer(new C2STransformPayload(entry.morphId()));
             this.playClickSound(1.0F);
             return true;
         }
         if (button == 1) {
-            // 右键收藏或取消收藏，只对已收录的形变开放，创造模式下未收录的图鉴生物不能收藏
             if (!entry.collected()) {
                 return false;
             }
@@ -1336,11 +1324,13 @@ public class MorphScreen extends Screen {
 
     /**
      * 处理键盘按键，按打开界面的快捷键关闭界面。
+     * <p>
+     * 变体子界面里 Esc 先返回主列表。
      *
      * @param keyCode   按键码
      * @param scanCode  扫描码
      * @param modifiers 修饰键状态
-     * @return 已处理按键返回 true，否则交给父类处理
+     * @return 已处理按键返回 true，否则返回 false
      */
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -1348,7 +1338,6 @@ public class MorphScreen extends Screen {
             this.onClose();
             return true;
         }
-        // 变体子界面里 Esc 先返回主列表，而不是直接关闭界面
         if (this.variantOf != null && keyCode == 256) {
             this.exitVariantSelection();
             return true;

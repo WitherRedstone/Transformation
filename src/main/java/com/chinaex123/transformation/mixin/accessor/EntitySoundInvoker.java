@@ -7,9 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 /**
- * 实体脚步声方法访问器。
- * <p>
- * 供第一人称外的形变移动时借用形变生物的脚步声逻辑。
+ * 实体音效调用器。
  */
 @Mixin(Entity.class)
 public interface EntitySoundInvoker {

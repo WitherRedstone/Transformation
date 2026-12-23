@@ -12,8 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * 目标选择持续期间的同类无视判定。
  * <p>
- * 生物已经盯上玩家后，若玩家切换为与该生物相同的形变且未处于敌意状态，
- * 立即放弃当前目标，避免变性后继续被同类追击。
+ * 玩家切换为与追击生物相同的形变且未处于敌意状态时，立即放弃当前目标。
  */
 @Mixin(TargetGoal.class)
 public abstract class TargetGoalTruceMixin {

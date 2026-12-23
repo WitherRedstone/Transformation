@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public abstract class PowderSnowBlockMixin {
 
     /**
-     * 跳过狐狸形变的细雪减速，其余原版逻辑（细雪标记、灭火）保持不变。
+     * 跳过狐狸形变的细雪减速，其余原版逻辑保持不变。
      *
      * @param entity 进入细雪的实体
      * @param state  细雪方块状态

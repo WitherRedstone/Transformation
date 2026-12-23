@@ -1,7 +1,7 @@
 package com.chinaex123.transformation.mixin.client;
 
 import com.chinaex123.transformation.client.render.PlayerMorphDummies;
-import com.chinaex123.transformation.mixin.accessor.client.BatModelAccessor;
+import com.chinaex123.transformation.mixin.accessor.client.entity.BatModelAccessor;
 import net.minecraft.client.model.BatModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.ambient.Bat;
@@ -13,9 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * 形变蝙蝠落地姿态修正。
  * <p>
- * 原版蝙蝠倒挂休息时头部与身体会翻转并上移，玩家形变蝙蝠且落地休息时
- * 应正立站在地上，因此在 setupAnim 末尾把头与身体的俯仰归零、高度复位。
- * 只作用于形变假实体，不影响世界里的真实蝙蝠。
+ * 在 setupAnim 末尾把假实体头与身体的俯仰归零、高度复位，让其落地休息时正立站在地上。
  */
 @Mixin(BatModel.class)
 public abstract class BatModelMixin {

@@ -19,7 +19,7 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
 
     /** 白天阳光燃烧：与火焰免疫不同，这里只收会真正着火的生物。 */
     private static final List<EntityType<?>> BURNS_IN_DAYLIGHT = List.of(
-            EntityType.SKELETON, EntityType.STRAY, EntityType.ZOMBIE,
+            EntityType.BOGGED, EntityType.SKELETON, EntityType.STRAY, EntityType.ZOMBIE,
             EntityType.ZOMBIE_VILLAGER, EntityType.DROWNED, EntityType.PHANTOM);
 
     /** 接触水受伤。 */
@@ -32,7 +32,7 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
     /** 形变后保留飞行能力。 */
     private static final List<EntityType<?>> CAN_FLY = List.of(
             EntityType.ALLAY, EntityType.BAT, EntityType.BEE, EntityType.BLAZE,
-            EntityType.ENDER_DRAGON, EntityType.GHAST, EntityType.PARROT,
+            EntityType.BREEZE, EntityType.ENDER_DRAGON, EntityType.GHAST, EntityType.PARROT,
             EntityType.PHANTOM, EntityType.VEX, EntityType.WITHER);
 
     /** 岸上窒息、水中不窒息的水生生物。 */
@@ -104,12 +104,57 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
     /** 流浪商人：交易涨价 10%。 */
     private static final List<EntityType<?>> WANDERER_MARKUP = List.of(EntityType.WANDERING_TRADER);
 
+    /** 蜘蛛类：贴墙攀爬。 */
+    private static final List<EntityType<?>> SPIDER_CLIMB = List.of(
+            EntityType.SPIDER, EntityType.CAVE_SPIDER);
+
+    /** 洞穴蜘蛛：攻击生物必定附加 30 秒中毒。 */
+    private static final List<EntityType<?>> CAVE_SPIDER_POISON = List.of(EntityType.CAVE_SPIDER);
+
+    /** 旋风人：免疫除风弹以外的弹射物直接伤害。 */
+    private static final List<EntityType<?>> BREEZE_PROJECTILE_IMMUNE = List.of(EntityType.BREEZE);
+
+    /** 疣猪兽与僵尸疣猪兽：攻击抛飞并自带 60% 击退抗性。 */
+    private static final List<EntityType<?>> HOGLIN_LAUNCH = List.of(
+            EntityType.HOGLIN, EntityType.ZOGLIN);
+
+    /** 尸壳：攻击附加 30 秒饥饿。 */
+    private static final List<EntityType<?>> HUSK_HUNGER = List.of(EntityType.HUSK);
+
+    /** 劫掠兽：攻击击退 6 格。 */
+    private static final List<EntityType<?>> RAVAGER_KNOCKBACK = List.of(EntityType.RAVAGER);
+
+    /** 潜影贝：免疫弹射物直接伤害。 */
+    private static final List<EntityType<?>> SHULKER_PROJECTILE_IMMUNE = List.of(EntityType.SHULKER);
+
+    /** 潜影贝：受伤后有概率随机瞬移到附近。 */
+    private static final List<EntityType<?>> SHULKER_TELEPORT_ON_HURT = List.of(EntityType.SHULKER);
+
+    /** 骷髅马：夜晚移速提升 40%。 */
+    private static final List<EntityType<?>> NIGHT_SPEED_BOOST = List.of(EntityType.SKELETON_HORSE);
+
+    /** 凋零骷髅：攻击施加 10 秒 1 级凋零。 */
+    private static final List<EntityType<?>> WITHER_SKELETON_WITHER = List.of(EntityType.WITHER_SKELETON);
+
+    /** 末影龙：飞行时破坏前方硬度低于黑曜石的方块。 */
+    private static final List<EntityType<?>> ENDER_DRAGON_BREAK = List.of(EntityType.ENDER_DRAGON);
+
+    /** 凋灵：攻击施加 10 秒 2 级凋零。 */
+    private static final List<EntityType<?>> WITHER_WITHER = List.of(EntityType.WITHER);
+
+    /** 凋灵：按原版飞行惯性移动、身体朝速度转向。 */
+    private static final List<EntityType<?>> WITHER_FLIGHT = List.of(EntityType.WITHER);
+
     /** 带技能的内置形变，按实体类型去重。 */
     private static final List<EntityType<?>> HAS_ABILITY = List.of(
-            EntityType.ARMADILLO, EntityType.AXOLOTL, EntityType.BLAZE, EntityType.CHICKEN, EntityType.COW,
-            EntityType.CREEPER, EntityType.DOLPHIN, EntityType.ENDERMAN, EntityType.ENDERMITE, EntityType.EVOKER,
-            EntityType.GHAST, EntityType.GOAT, EntityType.LLAMA, EntityType.MOOSHROOM, EntityType.SHEEP,
-            EntityType.SNIFFER, EntityType.SNOW_GOLEM, EntityType.TRADER_LLAMA, EntityType.WARDEN, EntityType.WITCH);
+            EntityType.ARMADILLO, EntityType.AXOLOTL, EntityType.BLAZE, EntityType.BOGGED,
+            EntityType.BREEZE, EntityType.CHICKEN, EntityType.COW, EntityType.CREEPER,
+            EntityType.DOLPHIN, EntityType.ELDER_GUARDIAN, EntityType.ENDER_DRAGON, EntityType.ENDERMAN,
+            EntityType.ENDERMITE, EntityType.EVOKER, EntityType.GHAST, EntityType.GOAT, EntityType.GUARDIAN,
+            EntityType.ILLUSIONER, EntityType.LLAMA, EntityType.MOOSHROOM,
+            EntityType.SHULKER, EntityType.SHEEP, EntityType.SKELETON, EntityType.SNIFFER,
+            EntityType.SNOW_GOLEM, EntityType.STRAY, EntityType.TRADER_LLAMA,
+            EntityType.WARDEN, EntityType.WITCH, EntityType.WITHER);
 
     public MODEntityTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookup,
                                  ExistingFileHelper existingFileHelper) {
@@ -144,6 +189,19 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
         addAll(MODEntityTags.STRIDER_TRAITS, STRIDER_TRAITS);
         addAll(MODEntityTags.VILLAGER_DISCOUNT, VILLAGER_DISCOUNT);
         addAll(MODEntityTags.WANDERER_MARKUP, WANDERER_MARKUP);
+        addAll(MODEntityTags.SPIDER_CLIMB, SPIDER_CLIMB);
+        addAll(MODEntityTags.CAVE_SPIDER_POISON, CAVE_SPIDER_POISON);
+        addAll(MODEntityTags.BREEZE_PROJECTILE_IMMUNE, BREEZE_PROJECTILE_IMMUNE);
+        addAll(MODEntityTags.HOGLIN_LAUNCH, HOGLIN_LAUNCH);
+        addAll(MODEntityTags.HUSK_HUNGER, HUSK_HUNGER);
+        addAll(MODEntityTags.RAVAGER_KNOCKBACK, RAVAGER_KNOCKBACK);
+        addAll(MODEntityTags.SHULKER_PROJECTILE_IMMUNE, SHULKER_PROJECTILE_IMMUNE);
+        addAll(MODEntityTags.SHULKER_TELEPORT_ON_HURT, SHULKER_TELEPORT_ON_HURT);
+        addAll(MODEntityTags.NIGHT_SPEED_BOOST, NIGHT_SPEED_BOOST);
+        addAll(MODEntityTags.WITHER_SKELETON_WITHER, WITHER_SKELETON_WITHER);
+        addAll(MODEntityTags.ENDER_DRAGON_BREAK, ENDER_DRAGON_BREAK);
+        addAll(MODEntityTags.WITHER_WITHER, WITHER_WITHER);
+        addAll(MODEntityTags.WITHER_FLIGHT, WITHER_FLIGHT);
 
         Set<EntityType<?>> passive = new LinkedHashSet<>();
         passive.addAll(NIGHT_VISION);
@@ -164,6 +222,18 @@ public final class MODEntityTagsProvider extends EntityTypeTagsProvider {
         passive.addAll(STRIDER_TRAITS);
         passive.addAll(VILLAGER_DISCOUNT);
         passive.addAll(WANDERER_MARKUP);
+        passive.addAll(SPIDER_CLIMB);
+        passive.addAll(CAVE_SPIDER_POISON);
+        passive.addAll(BREEZE_PROJECTILE_IMMUNE);
+        passive.addAll(HOGLIN_LAUNCH);
+        passive.addAll(HUSK_HUNGER);
+        passive.addAll(RAVAGER_KNOCKBACK);
+        passive.addAll(SHULKER_PROJECTILE_IMMUNE);
+        passive.addAll(SHULKER_TELEPORT_ON_HURT);
+        passive.addAll(NIGHT_SPEED_BOOST);
+        passive.addAll(WITHER_SKELETON_WITHER);
+        passive.addAll(ENDER_DRAGON_BREAK);
+        passive.addAll(WITHER_WITHER);
         passive.addAll(CAN_FLY);
         passive.addAll(DROWNS_ON_LAND);
         passive.addAll(WATER_SENSITIVE);

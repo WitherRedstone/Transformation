@@ -13,6 +13,17 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 @Mixin(TurtleModel.class)
 public abstract class TurtleModelMixin {
 
+    /**
+     * 缩小形变海龟在陆地行走时的肢体摆动相位。
+     *
+     * @param limbSwing       原版肢体摆动相位
+     * @param entity          海龟实体
+     * @param limbSwingAmount 肢体摆动幅度
+     * @param ageInTicks      实体年龄刻
+     * @param netHeadYaw      头部水平角
+     * @param headPitch       头部俯仰角
+     * @return 修正后的肢体摆动相位
+     */
     @ModifyVariable(
             method = "setupAnim(Lnet/minecraft/world/entity/animal/Turtle;FFFFF)V",
             at = @At("HEAD"),

@@ -12,16 +12,15 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 贴图按钮。
  * <p>
- * 底图完全来自贴图，分普通、悬停、选中三种状态，文字用字体绘制，
- * 并支持在右侧额外显示一个计数后缀。
- * 各 setter 返回 this，可链式配置按钮。
+ * 底图分普通、悬停、选中三种状态，文字用字体绘制，支持右侧计数后缀。
+ * 各 setter 返回 this，可链式配置。
  */
 public class TexturedButton extends AbstractWidget {
 
     /**
      * 按钮按下回调。
      * <p>
-     * 同时传入按钮自身与鼠标按键，方便调用方区分左右键。
+     * 同时传入按钮自身与鼠标按键，便于区分左右键。
      */
     @FunctionalInterface
     public interface PressHandler {
@@ -41,7 +40,7 @@ public class TexturedButton extends AbstractWidget {
     /** 悬停底图。 */
     private final ResourceLocation hoverTexture;
 
-    /** 选中底图，为 null 时选中态仍用常态或悬停底图。 */
+    /** 选中底图，为 null 时选中态用常态或悬停底图。 */
     @Nullable
     private final ResourceLocation selectedTexture;
 
@@ -51,6 +50,7 @@ public class TexturedButton extends AbstractWidget {
     /** 右侧计数后缀，为空时不绘制。 */
     private String suffix = "";
 
+    /** 是否处于选中状态。 */
     private boolean selected;
 
     /** 是否使用悬停底图，关闭后悬停只改变文字颜色。 */
@@ -95,7 +95,7 @@ public class TexturedButton extends AbstractWidget {
      * 设置点击回调。
      *
      * @param handler 点击时执行的回调
-     * @return 当前按钮，便于链式调用
+     * @return 当前按钮
      */
     public TexturedButton onClick(PressHandler handler) {
         this.pressHandler = handler;
@@ -106,7 +106,7 @@ public class TexturedButton extends AbstractWidget {
      * 设置选中状态。
      *
      * @param selected 是否选中
-     * @return 当前按钮，便于链式调用
+     * @return 当前按钮
      */
     public TexturedButton setSelected(boolean selected) {
         this.selected = selected;
@@ -126,7 +126,7 @@ public class TexturedButton extends AbstractWidget {
      * 设置右侧计数后缀。
      *
      * @param suffix 后缀文本，null 视为空串
-     * @return 当前按钮，便于链式调用
+     * @return 当前按钮
      */
     public TexturedButton setSuffix(String suffix) {
         this.suffix = suffix == null ? "" : suffix;
@@ -137,7 +137,7 @@ public class TexturedButton extends AbstractWidget {
      * 设置按钮文字。
      *
      * @param label 新文字组件
-     * @return 当前按钮，便于链式调用
+     * @return 当前按钮
      */
     public TexturedButton setLabel(Component label) {
         this.label = label;
@@ -148,7 +148,7 @@ public class TexturedButton extends AbstractWidget {
      * 设置是否使用悬停底图。
      *
      * @param useHoverTexture true 表示悬停切换底图，false 表示只改变文字颜色
-     * @return 当前按钮，便于链式调用
+     * @return 当前按钮
      */
     public TexturedButton setUseHoverTexture(boolean useHoverTexture) {
         this.useHoverTexture = useHoverTexture;
@@ -160,7 +160,7 @@ public class TexturedButton extends AbstractWidget {
      *
      * @param normalColor   常态文字颜色，ARGB 整数
      * @param selectedColor 选中态文字颜色，ARGB 整数
-     * @return 当前按钮，便于链式调用
+     * @return 当前按钮
      */
     public TexturedButton setLabelColors(int normalColor, int selectedColor) {
         this.normalColor = normalColor;
@@ -172,7 +172,7 @@ public class TexturedButton extends AbstractWidget {
      * 设置计数后缀的文字颜色。
      *
      * @param suffixColor 后缀颜色，ARGB 整数
-     * @return 当前按钮，便于链式调用
+     * @return 当前按钮
      */
     public TexturedButton setSuffixColor(int suffixColor) {
         this.suffixColor = suffixColor;
@@ -184,7 +184,7 @@ public class TexturedButton extends AbstractWidget {
      *
      * @param mouseX 鼠标横坐标
      * @param mouseY 鼠标纵坐标
-     * @return 按钮可用且鼠标在区域内时返回 true
+     * @return 按钮可用且鼠标在区域内时返回 true，否则返回 false
      */
     private boolean isHoveredAt(int mouseX, int mouseY) {
         return this.active && mouseX >= this.getX() && mouseX < this.getX() + this.width
@@ -194,8 +194,8 @@ public class TexturedButton extends AbstractWidget {
     /**
      * 绘制按钮本体。
      * <p>
-     * 底图按选中、悬停、常态的优先级选取，文字颜色按禁用、选中、悬停、常态选取；
-     * 有计数后缀时主文字略向左偏，后缀绘制在按钮右侧。
+     * 底图按选中、悬停、常态优先级选取，文字颜色按禁用、选中、悬停、常态选取；
+     * 有后缀时主文字略向左偏，后缀绘制在右侧。
      *
      * @param graphics    绘图上下文
      * @param mouseX      鼠标横坐标

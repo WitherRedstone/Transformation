@@ -7,10 +7,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 /**
- * 生物音效方法访问器。
+ * 生物音效方法调用器。
  * <p>
- * 受伤、死亡音效与音量是受保护方法，外部无法直接调用，
- * 这里通过调用器暴露，用于按形变生物类型取对应音效。
+ * 暴露受保护的受伤、死亡音效与音量方法，供形变假实体按生物类型取音效。
  */
 @Mixin(LivingEntity.class)
 public interface LivingEntitySoundInvoker {

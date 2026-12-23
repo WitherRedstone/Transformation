@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 /**
- * 生物渲染器渲染层方法访问器。
+ * 生物实体渲染器调用器。
  */
 @Mixin(LivingEntityRenderer.class)
 public interface LivingEntityRendererInvoker {

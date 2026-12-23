@@ -11,8 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * 飘魂渲染类型切换。
  * <p>
- * 飘魂特效渲染期间，把生物模型常用的不透明渲染类型临时替换为半透明版本，
- * 再配合着色器的颜色调制实现整体半透明。未激活时不影响原版行为。
+ * 飘魂渲染期间把生物模型常用的不透明渲染类型临时替换为半透明版本，未激活时不影响原版行为。
  */
 @Mixin(RenderType.class)
 public abstract class RenderTypeMixin {
@@ -20,7 +19,7 @@ public abstract class RenderTypeMixin {
     /**
      * 判断当前是否处于飘魂渲染状态。
      *
-     * @return 飘魂特效激活时返回 true
+     * @return 飘魂特效激活时返回 true，否则返回 false
      */
     private static boolean transformation$ghostActive() {
         return GhostRenderState.active();
